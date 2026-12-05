@@ -1,0 +1,1721 @@
+<!DOCTYPE html>
+<html lang="th" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IRONTEC 24 Upper-Body Workout Tracker (Pose + Info Panel)</title>
+
+  <!-- Load Inter + Noto Sans Thai fonts -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Thai:wght@400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Load Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Inter"', '"Noto Sans Thai"', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+          colors: {
+            studioBg: '#0c0f14',
+            studioPanel: '#141922',
+            studioCard: '#1b2230',
+            studioDivider: '#2b3548',
+            mintAccent: '#5fff87',
+            goldAccent: '#ffd200',
+            skyAccent: '#38bdf8',
+            alertRed: '#ff5a5a',
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      background-color: #0c0f14;
+      color: #eef3f8;
+      font-family: 'Inter', 'Noto Sans Thai', system-ui, -apple-system, sans-serif;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-press:active {
+      transform: scale(0.98);
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+
+    ::-webkit-scrollbar-track {
+      background: #10151e;
+    }
+
+    ::-webkit-scrollbar-thumb {
+      background: #2f3b52;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-studioBg text-[#eef3f8] min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="border-b border-studioDivider bg-studioPanel/95 backdrop-blur-sm px-4 py-3">
+    <div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="inline-block w-2.5 h-2.5 rounded-full bg-mintAccent"></span>
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight text-white truncate">
+            IRONTEC H120 &amp; Dumbbell — 24 ท่าท่อนบน (จับมุมข้อต่อ Pose)
+          </h1>
+        </div>
+        <p class="text-xs text-[#9aa8bf] mt-0.5">
+          เป้า 8–12 ครั้ง/เซต • ท่าละ 3 เซต • พัก 02:00 นาที • คีย์ลัด: [s] จบเซต/พัก [r] ข้ามพัก [+] นับรอบ [c] คาลิเบรต
+        </p>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <button
+          id="autoRest12Btn"
+          type="button"
+          onclick="toggleAutoRest12()"
+          class="btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-mintAccent/15 border border-mintAccent/50 text-mintAccent hover:bg-mintAccent/25 transition"
+        >
+          ครบ 12 ครั้งพักออโต้: เปิด
+        </button>
+
+        <button
+          id="unlockAudioBtn"
+          type="button"
+          onclick="unlockAlarmAudio(true)"
+          class="btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-goldAccent/15 border border-goldAccent/50 text-goldAccent hover:bg-goldAccent/25 transition"
+        >
+          เปิดเสียงเตือน
+        </button>
+
+        <button
+          type="button"
+          onclick="exportCSV()"
+          class="btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-mintAccent/15 border border-mintAccent/50 text-mintAccent hover:bg-mintAccent/25 transition"
+        >
+          ส่งออก CSV
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast Message Box -->
+  <div id="toastBox" class="hidden max-w-[1440px] w-full mx-auto px-4 pt-3">
+    <div id="toastInner" class="rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3">
+      <span id="toastText"></span>
+      <button type="button" onclick="hideToast()" class="px-2 py-0.5 rounded bg-white/10 text-xs">ปิด</button>
+    </div>
+  </div>
+
+  <!-- Main Two-Column Workspace: Left Camera + Skeleton / Right Info & Controls -->
+  <main class="flex-1 max-w-[1440px] w-full mx-auto p-4 grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+
+    <!-- Left Column: Camera + Pose Skeleton Canvas (7 cols on large screens) -->
+    <section class="lg:col-span-7 bg-studioPanel border border-studioDivider rounded-2xl p-3 sm:p-4 space-y-3 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 flex-wrap">
+          <span id="camStatusBadge" class="text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700">
+            กล้อง: ปิดอยู่
+          </span>
+          <span id="poseStatusBadge" class="text-xs font-semibold px-2.5 py-1 rounded-full bg-skyAccent/15 text-skyAccent border border-skyAccent/35">
+            Pose: พร้อมโหลดเมื่อเปิดกล้อง
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5 flex-wrap">
+          <button
+            id="cameraBtn"
+            type="button"
+            onclick="toggleCamera()"
+            class="btn-press px-3 py-1.5 rounded-lg text-xs font-extrabold bg-mintAccent text-[#0d1218] hover:brightness-105 transition"
+          >
+            เปิดกล้อง
+          </button>
+          <button
+            type="button"
+            onclick="switchCamera()"
+            class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-studioCard border border-studioDivider text-[#d9e4f5] hover:border-slate-500 transition"
+          >
+            สลับกล้องหน้า/หลัง
+          </button>
+          <button
+            id="poseBtn"
+            type="button"
+            onclick="togglePose()"
+            class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-studioCard border border-mintAccent/50 text-mintAccent hover:bg-mintAccent/10 transition"
+          >
+            จับข้อต่อ Pose: เปิด
+          </button>
+          <button
+            id="motionBtn"
+            type="button"
+            onclick="toggleMotionFallback()"
+            class="btn-press px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-studioCard border border-studioDivider text-[#9aa8bf] hover:border-slate-500 transition"
+          >
+            สำรอง Motion: ปิด
+          </button>
+        </div>
+      </div>
+
+      <!-- Canvas Frame -->
+      <div class="relative w-full aspect-[4/3] bg-[#090c11] rounded-xl overflow-hidden border border-studioDivider">
+        <video id="videoEl" class="hidden" playsinline autoplay muted></video>
+        <canvas id="poseCanvas" class="w-full h-full block"></canvas>
+
+        <!-- Camera Error / Idle Overlay -->
+        <div
+          id="cameraOverlay"
+          class="absolute inset-0 flex flex-col items-center justify-center p-5 text-center bg-[#090c11]/85"
+        >
+          <p id="overlayTitle" class="text-sm sm:text-base font-bold text-white">
+            กล้องยังไม่ได้เปิดใช้งาน
+          </p>
+          <p id="overlayDesc" class="text-xs text-[#9aa8bf] max-w-md mt-1.5 leading-relaxed">
+            กดปุ่ม "เปิดกล้อง" เพื่อแสดงภาพสด เส้นโครงกระดูก 2D และมุมข้อต่อแบบเรียลไทม์ หรือใช้ปุ่ม [+1 รอบ] นับรอบได้ทันทีแม้ยังไม่เปิดกล้อง
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Column: Exercise Selector, Set/Rep/Rest Controls, Thai Guide & Logs (5 cols on large screens) -->
+    <section class="lg:col-span-5 bg-studioPanel border border-studioDivider rounded-2xl p-4 space-y-4 shadow-xl">
+
+      <!-- Exercise Selection -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <label for="exerciseSelect" class="text-xs font-bold uppercase tracking-wider text-[#9aa8bf]">
+            เลือกท่าออกกำลังกาย (<span id="exIndexLabel" class="text-mintAccent tabular-nums">1/24</span>)
+          </label>
+          <span id="exModeBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mintAccent/15 text-mintAccent border border-mintAccent/40">
+            Auto-Track
+          </span>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            type="button"
+            onclick="prevExercise()"
+            class="btn-press px-3 py-2.5 rounded-xl bg-studioCard border border-studioDivider hover:border-slate-500 text-xs font-bold"
+          >
+            ก่อนหน้า
+          </button>
+          <select
+            id="exerciseSelect"
+            onchange="selectExercise(this.value)"
+            class="flex-1 min-w-0 px-3 py-2.5 rounded-xl bg-[#0e131b] border border-studioDivider text-xs sm:text-sm font-bold text-white focus:outline-none focus:border-mintAccent"
+          ></select>
+          <button
+            type="button"
+            onclick="nextExercise()"
+            class="btn-press px-3 py-2.5 rounded-xl bg-studioCard border border-studioDivider hover:border-slate-500 text-xs font-bold"
+          >
+            ถัดไป
+          </button>
+        </div>
+      </div>
+
+      <!-- Set, Reps, Target Range & Rest Countdown Grid -->
+      <div class="grid grid-cols-2 gap-2.5">
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[11px] text-[#9aa8bf] block">เซตปัจจุบัน / เป้า</span>
+          <span id="setDisplay" class="text-2xl font-extrabold text-white tabular-nums mt-0.5 block">
+            1 / 3 เซต
+          </span>
+          <span class="text-[11px] text-mintAccent">เป้าหมาย 8–12 ครั้ง/เซต</span>
+        </div>
+
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[11px] text-[#9aa8bf] block">จำนวนครั้งในเซตนี้</span>
+          <span id="repDisplay" class="text-2xl font-extrabold text-mintAccent tabular-nums mt-0.5 block">
+            0 ครั้ง
+          </span>
+          <span id="repTargetHint" class="text-[11px] text-[#9aa8bf]">ต้องทำให้ถึง 8–12 ครั้ง</span>
+        </div>
+
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[11px] text-[#9aa8bf] block">เวลาเซตปัจจุบัน</span>
+          <span id="setTimerDisplay" class="text-xl font-bold text-skyAccent tabular-nums mt-0.5 block">
+            00:00.0s
+          </span>
+          <span id="faultRepsDisplay" class="text-[11px] text-alertRed tabular-nums">รอบผิดฟอร์ม: 0</span>
+        </div>
+
+        <div id="restBox" class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[11px] text-[#9aa8bf] block">จับเวลาพักระหว่างเซต</span>
+          <span id="restTimerDisplay" class="text-xl font-extrabold text-goldAccent tabular-nums mt-0.5 block">
+            02:00
+          </span>
+          <span id="restStatusLabel" class="text-[11px] text-[#9aa8bf]">พร้อมฝึก</span>
+        </div>
+      </div>
+
+      <!-- Primary Action Buttons -->
+      <div class="grid grid-cols-2 gap-2">
+        <button
+          type="button"
+          onclick="addManualRep()"
+          class="btn-press py-3 px-3 rounded-xl bg-mintAccent text-[#0c1117] font-extrabold text-xs sm:text-sm hover:brightness-105 transition"
+        >
+          +1 รอบ [+]
+        </button>
+
+        <button
+          type="button"
+          onclick="undoManualRep()"
+          class="btn-press py-3 px-3 rounded-xl bg-studioCard border border-studioDivider text-slate-200 font-bold text-xs sm:text-sm hover:border-slate-500 transition"
+        >
+          -1 รอบ
+        </button>
+
+        <button
+          type="button"
+          onclick="endSetAndStartRest()"
+          class="btn-press py-3 px-3 rounded-xl bg-goldAccent text-[#0c1117] font-extrabold text-xs sm:text-sm hover:brightness-105 transition"
+        >
+          [s] จบเซต &amp; พัก 2 นาที
+        </button>
+
+        <button
+          type="button"
+          onclick="skipRest()"
+          class="btn-press py-3 px-3 rounded-xl bg-studioCard border border-goldAccent/50 text-goldAccent font-bold text-xs sm:text-sm hover:bg-goldAccent/10 transition"
+        >
+          [r] ข้ามพัก / เริ่มต่อ
+        </button>
+      </div>
+
+      <!-- Manual Fault Recording Buttons -->
+      <div class="bg-studioCard border border-studioDivider rounded-xl p-3 space-y-2">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-bold text-slate-200">บันทึกฟอร์มผิดพลาด</span>
+          <span id="faultTypesSummary" class="text-[11px] text-alertRed truncate max-w-[220px]">NONE</span>
+        </div>
+        <div class="grid grid-cols-3 gap-1.5">
+          <button
+            type="button"
+            onclick="recordFault('โยกลำตัว (TORSO SWAY)')"
+            class="btn-press py-2 px-2 rounded-lg bg-alertRed/15 border border-alertRed/40 text-rose-200 text-[11px] font-bold"
+          >
+            + โยกลำตัว
+          </button>
+          <button
+            type="button"
+            onclick="recordFault('ยักไหล่ (SHRUG)')"
+            class="btn-press py-2 px-2 rounded-lg bg-alertRed/15 border border-alertRed/40 text-rose-200 text-[11px] font-bold"
+          >
+            + ยักไหล่
+          </button>
+          <button
+            type="button"
+            onclick="recordFault('ศอกขยับผิดแนว (ELBOW DRIFT)')"
+            class="btn-press py-2 px-2 rounded-lg bg-alertRed/15 border border-alertRed/40 text-rose-200 text-[11px] font-bold"
+          >
+            + ศอกขยับ
+          </button>
+        </div>
+      </div>
+
+      <!-- Thai Guide & Camera Tip -->
+      <div class="bg-studioCard border border-studioDivider rounded-xl p-3.5 space-y-2">
+        <div class="flex items-center justify-between gap-2">
+          <span id="exGroupBadge" class="text-xs font-bold text-mintAccent">Forearms &amp; Biceps</span>
+          <span class="text-[11px] text-[#9aa8bf]">ไม่รวมท่าออกกำลังกายช่วงขา</span>
+        </div>
+        <p class="text-xs text-slate-200 leading-relaxed">
+          <strong class="text-goldAccent">วิธีเล่น:</strong> <span id="exGuideText"></span>
+        </p>
+        <p class="text-xs text-[#9aa8bf] leading-relaxed">
+          <strong class="text-skyAccent">มุมกล้องแนะนำ:</strong> <span id="exCamTipText"></span>
+        </p>
+      </div>
+
+      <!-- Recent Set History -->
+      <div class="bg-studioCard border border-studioDivider rounded-xl p-3.5 space-y-2.5">
+        <div class="flex items-center justify-between gap-2">
+          <h2 class="text-xs font-bold text-white">
+            ประวัติเซตที่บันทึก (<span id="logCountLabel" class="text-mintAccent tabular-nums">0</span>)
+          </h2>
+          <button
+            type="button"
+            onclick="clearAllLogs()"
+            class="btn-press px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-semibold text-slate-300"
+          >
+            ล้างประวัติ
+          </button>
+        </div>
+        <div id="logListContainer" class="space-y-1.5 max-h-52 overflow-y-auto pr-0.5 text-xs">
+          <p class="text-[#9aa8bf] text-center py-4">ยังไม่มีประวัติเซต กด "[s] จบเซต &amp; พัก 2 นาที" เพื่อบันทึก</p>
+        </div>
+      </div>
+
+    </section>
+
+    <!-- Bottom Telemetry Strip: Live Angle/Distance, Baseline & Form Fault Status -->
+    <section class="lg:col-span-12 bg-studioPanel border border-studioDivider rounded-2xl p-3 sm:p-4 shadow-xl">
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[#9aa8bf] block">ค่ามุม / ระยะข้อต่อสด</span>
+          <span id="liveMetricValue" class="text-lg font-extrabold text-goldAccent tabular-nums mt-0.5 block">
+            150.0 deg
+          </span>
+          <span id="liveJointInfo" class="text-[11px] text-[#9aa8bf]">จุดข้อต่อ: [12, 14, 16] • STAGE: START</span>
+        </div>
+
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[#9aa8bf] block">สถานะฐานท่า (Baseline)</span>
+          <span id="baselineStatusText" class="text-sm font-bold text-mintAccent mt-1 block">
+            กำลังรอคาลิเบรต (15 เฟรม)
+          </span>
+          <button
+            type="button"
+            onclick="recalibrateBaseline()"
+            class="btn-press mt-1.5 px-2.5 py-1 rounded-md bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-white"
+          >
+            [c] คาลิเบรตฐานท่าใหม่
+          </button>
+        </div>
+
+        <div class="bg-studioCard border border-studioDivider rounded-xl p-3">
+          <span class="text-[#9aa8bf] block">ตรวจจับฟอร์มขณะนี้</span>
+          <span id="liveFaultStatus" class="text-sm font-bold text-mintAccent mt-1 block">
+            ฟอร์มปกติ (ไม่พบจุดผิดปกติ)
+          </span>
+          <span class="text-[11px] text-[#9aa8bf]">เช็กโยกลำตัว / ยักไหล่ / ศอกขยับ</span>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    /**
+     * Constants & 24 Upper-Body Exercises Configuration (No Leg Exercises)
+     */
+    const TARGET_MIN_REPS = 8;
+    const TARGET_MAX_REPS = 12;
+    const TARGET_SETS = 3;
+    const REST_SEC = 120;
+    const STORAGE_KEY = 'irontec_24_upper_pose_logs_v1';
+
+    const EXERCISES = [
+      // 1. Forearms & Biceps (5)
+      {
+        key: 'db_bicep_curl',
+        nameTh: '1. Dumbbell Bicep Curl (หน้าแขน)',
+        group: 'Forearms & Biceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 55,
+        highVal: 150,
+        direction: 'flex_to_extend',
+        guide: 'ยืนหรือนั่งหลังตรง หนีบข้อศอกข้างลำตัว งอข้อศอกยกดัมเบลขึ้นสุดแล้วผ่อนลงช้าๆ จนแขนเกือบตึง',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 30–45 องศา ให้เห็นแนวไหล่ ข้อศอก และข้อมือชัดเจน'
+      },
+      {
+        key: 'db_hammer_curl',
+        nameTh: '2. Dumbbell Hammer Curl (หน้าแขน/แขนท่อนบน)',
+        group: 'Forearms & Biceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 58,
+        highVal: 148,
+        direction: 'flex_to_extend',
+        guide: 'หันฝ่ามือเข้าหากันตลอดเวลา ตรึงข้อศอกข้างลำตัว แล้วยกดัมเบลขึ้นตรงๆ เน้นหน้าแขนส่วนนอกและแขนท่อนบน',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวข้อศอกและระยะการงอ-เหยียดแขนชัด'
+      },
+      {
+        key: 'cable_low_pulley_curl',
+        nameTh: '3. Cable Low-Pulley Curl (หน้าแขน H120)',
+        group: 'Forearms & Biceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 55,
+        highVal: 150,
+        direction: 'flex_to_extend',
+        guide: 'จับสายเคเบิลล่างของ IRONTEC H120 ตรึงข้อศอกข้างลำตัว ดึงงอศอกขึ้นต้านแรงเคเบิลแล้วผ่อนลงช้าๆ',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา หลบเสาเครื่องไม่ให้บังแนวแขน'
+      },
+      {
+        key: 'db_wrist_curl',
+        nameTh: '4. Dumbbell Wrist Curl (โฟร์อาร์ม)',
+        group: 'Forearms & Biceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [14, 16, 20],
+        lowVal: 135,
+        highVal: 170,
+        direction: 'extend_to_flex',
+        guide: 'วางท่อนแขนบนหน้าขาให้ข้อมือเลยขอบ พับข้อมือลงแล้วกระดกขึ้นโดยไม่ยกข้อศอกลอย',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นแนวข้อศอก ข้อมือ และฝ่ามือชัดเจน'
+      },
+      {
+        key: 'db_reverse_wrist_curl',
+        nameTh: '5. Dumbbell Reverse Wrist Curl (โฟร์อาร์มหลังข้อมือ)',
+        group: 'Forearms & Biceps',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [14, 16, 20],
+        guide: 'คว่ำหน้าแขนวางบนหน้าขาให้ข้อมือเลยขอบ กระดกหลังมือขึ้นช้าๆ แล้วผ่อนลงโดยไม่ยกศอกลอย',
+        camTip: 'มุมกล้องด้านข้างระดับหน้าขา ใช้ปุ่ม [+1 รอบ] นับรอบเพื่อความแม่นยำ'
+      },
+
+      // 2. Triceps (4)
+      {
+        key: 'cable_tricep_pushdown',
+        nameTh: '6. Cable Tricep Pushdown (หลังแขน H120)',
+        group: 'Triceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 90,
+        highVal: 160,
+        direction: 'extend_to_flex',
+        guide: 'จับสายเคเบิลบนของ H120 หนีบข้อศอกข้างตัว กดมือเหยียดข้อศอกลงจนตึงแล้วคืนกลับระดับอก',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นมุมพับและการเหยียดข้อศอกชัดเจน'
+      },
+      {
+        key: 'overhead_db_tricep_ext',
+        nameTh: '7. Overhead Dumbbell Tricep Extension (หลังแขน)',
+        group: 'Triceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 75,
+        highVal: 155,
+        direction: 'extend_to_flex',
+        guide: 'ชูดัมเบลเหนือศีรษะ ลดลงด้านหลังศีรษะให้งอข้อศอกแล้วดันเหยียดกลับขึ้นด้านบน',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวต้นแขนและข้อศอกเหนือศีรษะ'
+      },
+      {
+        key: 'db_tricep_kickback',
+        nameTh: '8. Dumbbell Tricep Kickback (หลังแขน)',
+        group: 'Triceps',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 85,
+        highVal: 158,
+        direction: 'extend_to_flex',
+        guide: 'โน้มลำตัวไปด้านหน้าโดยหลังตรง ยกข้อศอกตรึงขนานลำตัว เหยียดท่อนแขนไปด้านหลังให้สุดแล้วงอกลับ',
+        camTip: 'มุมกล้องด้านข้าง 90 องศา เห็นลำตัวโน้มและแนวเหยียดแขนไปด้านหลัง'
+      },
+      {
+        key: 'cable_overhead_tricep_ext',
+        nameTh: '9. Cable Overhead Tricep Extension (หลังแขน H120)',
+        group: 'Triceps',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        guide: 'ปรับรอก H120 ให้ดึงต้านจากด้านบน/ด้านหลัง ยืนมั่นคงแล้วดันเหยียดข้อศอกให้สุดพร้อมคุมลำตัวไม่ให้แอ่น',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อสายเคเบิลอยู่ด้านหลัง'
+      },
+
+      // 3. Chest (5)
+      {
+        key: 'h120_chest_press',
+        nameTh: '10. H120 Chest Press (อก)',
+        group: 'Chest',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 85,
+        highVal: 150,
+        direction: 'flex_to_extend',
+        guide: 'นั่งพิงเบาะ H120 จับแขนกดอก ดึงเข้าหาตัวให้ยืดอกแล้วดันออกด้านหน้าจนเกือบเหยียด',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นช่วงดึงและดันแขนกดของเครื่อง'
+      },
+      {
+        key: 'db_flat_incline_press',
+        nameTh: '11. Dumbbell Flat / Incline Press (อก)',
+        group: 'Chest',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 85,
+        highVal: 152,
+        direction: 'flex_to_extend',
+        guide: 'นอนราบหรือเอนเบาะ ลดดัมเบลลงระดับอกให้ศอกกางออกพอเหมาะ แล้วดันขึ้นเหนืออกจนเกือบเหยียด',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นมุมงอและเหยียดแขนเหนืออกชัดเจน'
+      },
+      {
+        key: 'h120_chest_fly',
+        nameTh: '12. H120 Chest Fly / Pec Deck (อก)',
+        group: 'Chest',
+        mode: 'Auto-Track',
+        metricType: 'dist',
+        joints: [15, 12, 16],
+        lowVal: 0.16,
+        highVal: 0.42,
+        direction: 'flex_to_extend',
+        guide: 'ปรับแขน H120 โหมดบีบ กางแขนเปิดอกแล้วบีบเข้าหากลางลำตัวโดยไม่ยกไหล่',
+        camTip: 'มุมกล้องด้านหน้าเฉียงเล็กน้อย เห็นระยะข้อมือซ้าย-ขวาบีบเข้าหากัน'
+      },
+      {
+        key: 'db_chest_fly',
+        nameTh: '13. Dumbbell Chest Fly (อก)',
+        group: 'Chest',
+        mode: 'Guided/Manual',
+        metricType: 'dist',
+        joints: [15, 12, 16],
+        guide: 'นอนบนเบาะหรือพื้น ถือดัมเบลเหนืออก กางแขนโค้งเล็กน้อยลงด้านข้างจนรู้สึกตึงที่อก แล้วบีบกลับขึ้นเหนืออก',
+        camTip: 'มุมกล้องด้านหน้าหรือเฉียงด้านบน ใช้ปุ่ม [+1 รอบ] นับรอบขณะนอนยก'
+      },
+      {
+        key: 'cable_chest_press_crossover',
+        nameTh: '14. Cable Chest Press / Crossover (อก H120)',
+        group: 'Chest',
+        mode: 'Guided/Manual',
+        metricType: 'dist',
+        joints: [15, 12, 16],
+        guide: 'ยืนก้าวเท้ามั่นคงหน้าเคเบิล H120 ดันหรือบีบมือจับมาด้านหน้าลำตัวเกร็งอก แล้วผ่อนกลับช้าๆ',
+        camTip: 'มุมกล้องเฉียงด้านหน้า 30–45 องศา ใช้ปุ่ม [+1 รอบ] นับรอบด้วยตนเอง'
+      },
+
+      // 4. Back (5)
+      {
+        key: 'h120_lat_pulldown',
+        nameTh: '15. H120 Lat Pulldown (หลัง)',
+        group: 'Back',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 90,
+        highVal: 155,
+        direction: 'extend_to_flex',
+        guide: 'นั่งบนเบาะ H120 จับบาร์บนแขนเหยียด ดึงลงมาหาอกบนพร้อมบีบสะบักแล้วปล่อยขึ้นช้าๆ',
+        camTip: 'มุมกล้องเฉียงด้านหน้า/ข้าง 30–45 องศา เห็นแนวไหล่-ศอกขณะดึงลง'
+      },
+      {
+        key: 'db_one_arm_row',
+        nameTh: '16. One-Arm Dumbbell Row (หลัง)',
+        group: 'Back',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 80,
+        highVal: 150,
+        direction: 'extend_to_flex',
+        guide: 'ยันมือและเข่าข้างหนึ่งบนเบาะ หลังตรง ดึงดัมเบลขึ้นข้างลำตัวไปทางเอวแล้วลดลง',
+        camTip: 'มุมกล้องด้านข้าง 60–90 องศา เห็นแนวหลังและจังหวะดึงศอกขึ้น'
+      },
+      {
+        key: 'h120_low_cable_row',
+        nameTh: '17. H120 Low-Cable Row (หลัง)',
+        group: 'Back',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 85,
+        highVal: 150,
+        direction: 'extend_to_flex',
+        guide: 'นั่งหันหน้าเข้าหาเคเบิลล่าง H120 หลังตรง ดึงมือจับเข้าหาหน้าท้องพร้อมบีบสะบัก',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นลำตัวนิ่งและแนวศอกดึงไปด้านหลัง'
+      },
+      {
+        key: 'db_bent_over_row',
+        nameTh: '18. Bent-Over Dumbbell Row (หลัง)',
+        group: 'Back',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        guide: 'โน้มลำตัวไปด้านหน้าหลังตรง ถือดัมเบล 2 ข้าง ดึงศอกขึ้นข้างลำตัวบีบสะบักแล้วผ่อนลงช้าๆ',
+        camTip: 'มุมกล้องด้านข้าง 60–90 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อดัมเบล 2 ข้างอยู่ข้างลำตัว'
+      },
+      {
+        key: 'h120_straight_arm_pulldown',
+        nameTh: '19. H120 Straight-Arm Pulldown (หลัง H120)',
+        group: 'Back',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        guide: 'ยืนหน้าเคเบิลบน H120 แขนเกือบเหยียด กดมือจับลงมาหาสะโพกเน้นปีกหลังแล้วปล่อยกลับขึ้น',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา ใช้ปุ่ม [+1 รอบ] นับรอบด้วยตนเอง'
+      },
+
+      // 5. Shoulders & Upper Torso (5)
+      {
+        key: 'db_shoulder_press',
+        nameTh: '20. Dumbbell Shoulder Press (ไหล่)',
+        group: 'Shoulders & Upper Torso',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 90,
+        highVal: 155,
+        direction: 'extend_to_flex',
+        guide: 'นั่งหรือยืนหลังตรง ตั้งดัมเบลข้างไหล่ ดันขึ้นเหนือศีรษะจนแขนเกือบเหยียดแล้วลดลง',
+        camTip: 'มุมกล้องด้านหน้าหรือเฉียง 30 องศา เห็นศอกและข้อมือทั้งช่วงล่างและบน'
+      },
+      {
+        key: 'db_lateral_raise',
+        nameTh: '21. Dumbbell Lateral Raise (ไหล่ข้าง)',
+        group: 'Shoulders & Upper Torso',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [24, 12, 14],
+        lowVal: 30,
+        highVal: 80,
+        direction: 'extend_to_flex',
+        guide: 'ยืนถือดัมเบลข้างตัว งอศอกเล็กน้อย กางแขนยกออกด้านข้างระดับไหล่โดยไม่ยักไหล่',
+        camTip: 'มุมกล้องด้านหน้าตรง เห็นมุมกางแขนเทียบลำตัวชัดเจน'
+      },
+      {
+        key: 'db_rear_delt_fly',
+        nameTh: '22. Dumbbell Rear Delt Fly (ไหล่หลัง)',
+        group: 'Shoulders & Upper Torso',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [24, 12, 14],
+        lowVal: 30,
+        highVal: 78,
+        direction: 'extend_to_flex',
+        guide: 'โน้มตัวไปด้านหน้าหลังตรง ปล่อยดัมเบลห้อยลงแล้วกางแขนออกด้านข้างเน้นไหล่หลัง',
+        camTip: 'มุมกล้องด้านหน้าตรงหรือเฉียงเล็กน้อย เห็นช่วงกางแขนออกด้านข้าง'
+      },
+      {
+        key: 'db_front_raise',
+        nameTh: '23. Dumbbell Front Raise (ไหล่หน้า)',
+        group: 'Shoulders & Upper Torso',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [24, 12, 14],
+        lowVal: 30,
+        highVal: 82,
+        direction: 'extend_to_flex',
+        guide: 'ยืนหรือนั่งหลังตรง ถือดัมเบลหน้าต้นขา ยกแขนขึ้นตรงด้านหน้าถึงระดับไหล่แล้วลดลงช้าๆ',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นมุมยกแขนด้านหน้าเทียบลำตัวชัดเจน'
+      },
+      {
+        key: 'cable_lateral_raise',
+        nameTh: '24. Cable Lateral Raise (ไหล่ข้าง H120)',
+        group: 'Shoulders & Upper Torso',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [24, 12, 14],
+        guide: 'ยืนข้างเคเบิลล่าง H120 มือจับสายด้านนอก ยกแขนออกด้านข้างระดับไหล่โดยไม่ยักไหล่หรือโยกตัว',
+        camTip: 'มุมกล้องด้านหน้าตรง ใช้ปุ่ม [+1 รอบ] นับรอบเพื่อเลี่ยงสายเคเบิลรบกวน'
+      }
+    ];
+
+    const POSE_EDGES = [
+      [11, 12], [11, 13], [13, 15], [12, 14], [14, 16],
+      [11, 23], [12, 24], [23, 24], [15, 19], [16, 20]
+    ];
+    const POSE_JOINTS = [11, 12, 13, 14, 15, 16, 19, 20, 23, 24];
+
+    const state = {
+      idx: 0,
+      setByEx: Array(EXERCISES.length).fill(1),
+      reps: 0,
+      autoRestAt12: true,
+      faultReps: 0,
+      faultTypes: [],
+      activeFaults: [],
+      metricVal: 150.0,
+      stage: 'START',
+      setStartMs: null,
+      setDurationSec: 0.0,
+      isResting: false,
+      restRemainingSec: REST_SEC,
+      restEndMs: null,
+      restGraceUntilMs: 0,
+      cameraActive: false,
+      facingMode: 'user',
+      stream: null,
+      poseEnabled: true,
+      poseReady: false,
+      poseStatus: 'พร้อมโหลดเมื่อเปิดกล้อง',
+      latestLandmarks: null,
+      motionFallback: false,
+      baselineReady: false,
+      baselineSamples: 0,
+      baseShoulderY: null,
+      baseTorsoX: null,
+      baseElbowX: null,
+      baseElbowY: null,
+      swayStreak: 0,
+      shrugStreak: 0,
+      elbowStreak: 0,
+      extremumVal: null,
+      lastRepAtMs: 0,
+      audioCtx: null,
+      audioUnlocked: false,
+      logs: []
+    };
+
+    let poseLandmarker = null;
+    let poseInitPromise = null;
+    let lastVideoTime = -1;
+    let poseBusy = false;
+    let metricBuffer = [];
+    let motionCooldownUntil = 0;
+    const REST_GRACE_MS = 8000;
+    const MIN_REP_INTERVAL_MS = 950;
+    const MIN_ANGLE_ROM_DEG = 52;
+    const MIN_DIST_ROM = 0.18;
+    let prevMotionGray = null;
+    const motionCanvas = document.createElement('canvas');
+    motionCanvas.width = 160;
+    motionCanvas.height = 120;
+    const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
+    let toastTimer = null;
+
+    function showToast(msg, tone = 'emerald') {
+      try {
+        const box = document.getElementById('toastBox');
+        const inner = document.getElementById('toastInner');
+
+        const styles = {
+          emerald: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
+          amber: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
+          rose: 'bg-rose-950/90 border-rose-500/50 text-rose-200'
+        };
+
+        inner.className = `rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3 ${styles[tone] || styles.emerald}`;
+        text.textContent = msg;
+        box.classList.remove('hidden');
+
+        if (toastTimer) clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+      } catch (_) {}
+    }
+
+    function hideToast() {
+      const box = document.getElementById('toastBox');
+      if (box) box.classList.add('hidden');
+    }
+
+    function unlockAlarmAudio(playTest = false) {
+      try {
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (!AudioCtx) return false;
+        if (!state.audioCtx) {
+          state.audioCtx = new AudioCtx();
+        }
+        if (state.audioCtx.state === 'suspended') {
+          state.audioCtx.resume();
+        }
+        state.audioUnlocked = true;
+        const btn = document.getElementById('unlockAudioBtn');
+        if (btn) btn.textContent = 'เสียงเตือนพร้อม';
+
+        if (playTest) {
+          playBeep(1046.5, 0.2, 0);
+          showToast('ปลดล็อกเสียงเตือนสำเร็จ', 'emerald');
+        }
+        return true;
+      } catch (err) {
+        console.error('Audio unlock error:', err);
+        return false;
+      }
+    }
+
+    function playBeep(freq = 1046.5, dur = 0.24, offset = 0) {
+      if (!state.audioCtx) return;
+      const now = state.audioCtx.currentTime + offset;
+      const osc = state.audioCtx.createOscillator();
+      const gain = state.audioCtx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.001, now);
+      gain.gain.exponentialRampToValueAtTime(0.35, now + 0.02);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      osc.connect(gain);
+      gain.connect(state.audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + dur + 0.03);
+    }
+
+    function triggerRestCompleteAlarm() {
+      unlockAlarmAudio(false);
+      if (state.audioCtx) {
+        playBeep(1046.5, 0.24, 0.0);
+        playBeep(1046.5, 0.24, 0.4);
+        playBeep(1318.5, 0.34, 0.8);
+      }
+      if (navigator.vibrate) {
+        try {
+          navigator.vibrate([200, 120, 200, 120, 300]);
+        } catch (_) {}
+      }
+    }
+
+    function angle3Pt(a, b, c) {
+      if (!a || !b || !c) return null;
+      const v1x = a.x - b.x;
+      const v1y = a.y - b.y;
+      const v2x = c.x - b.x;
+      const v2y = c.y - b.y;
+      const n1 = Math.hypot(v1x, v1y);
+      const n2 = Math.hypot(v2x, v2y);
+      if (n1 === 0 || n2 === 0) return null;
+      const cosA = Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (n1 * n2)));
+      return (Math.acos(cosA) * 180) / Math.PI;
+    }
+
+    function horizontalDist(a, c) {
+      if (!a || !c) return null;
+      return Math.abs(a.x - c.x);
+    }
+
+    async function ensurePoseLandmarker() {
+      if (poseLandmarker) return poseLandmarker;
+      if (poseInitPromise) return poseInitPromise;
+
+      poseInitPromise = (async () => {
+        try {
+          state.poseStatus = 'กำลังโหลด MediaPipe Pose...';
+          renderBadges();
+          const vision = await import('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14');
+          const { PoseLandmarker, FilesetResolver } = vision;
+          const resolver = await FilesetResolver.forVisionTasks(
+            'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm'
+          );
+          poseLandmarker = await PoseLandmarker.createFromOptions(resolver, {
+            baseOptions: {
+              modelAssetPath:
+                'https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task',
+              delegate: 'GPU'
+            },
+            runningMode: 'VIDEO',
+            numPoses: 1,
+            minPoseDetectionConfidence: 0.55,
+            minPosePresenceConfidence: 0.55,
+            minTrackingConfidence: 0.55
+          });
+          state.poseReady = true;
+          state.poseStatus = 'Pose พร้อมจับมุมข้อต่อ';
+          renderBadges();
+          return poseLandmarker;
+        } catch (err) {
+          console.error('Pose load failed:', err);
+          state.poseReady = false;
+          state.poseStatus = 'Pose โหลดไม่ได้ (ใช้ Motion สำรอง)';
+          renderBadges();
+          return null;
+        }
+      })();
+
+      return poseInitPromise;
+    }
+
+    function recalibrateBaseline() {
+      state.baselineReady = false;
+      state.baselineSamples = 0;
+      state.baseShoulderY = null;
+      state.baseTorsoX = null;
+      state.baseElbowX = null;
+      state.baseElbowY = null;
+      state.swayStreak = 0;
+      state.shrugStreak = 0;
+      state.elbowStreak = 0;
+      state.activeFaults = [];
+      state.extremumVal = null;
+      metricBuffer = [];
+      showToast('เริ่มคาลิเบรตฐานท่าใหม่ (15 เฟรม)', 'emerald');
+      renderTelemetry();
+    }
+
+    function processLandmarks(lmList, nowMs) {
+      if (!Array.isArray(lmList) || lmList.length < 25) return;
+      state.latestLandmarks = lmList;
+
+      const ex = EXERCISES[state.idx];
+      const [iA, iB, iC] = ex.joints || [12, 14, 16];
+      const pA = lmList[iA];
+      const pB = lmList[iB];
+      const pC = lmList[iC];
+
+      const minVis = Math.min(pA?.visibility ?? 0.8, pB?.visibility ?? 0.8, pC?.visibility ?? 0.8);
+      if (!pA || !pB || !pC || minVis < 0.6) return;
+
+      const rawVal = ex.metricType === 'dist' ? horizontalDist(pA, pC) : angle3Pt(pA, pB, pC);
+      if (rawVal === null || Number.isNaN(rawVal)) return;
+
+      metricBuffer.push(rawVal);
+      if (metricBuffer.length > 7) metricBuffer.shift();
+      const smoothVal = metricBuffer.reduce((s, v) => s + v, 0) / metricBuffer.length;
+      state.metricVal = smoothVal;
+
+      // Baseline & form checks
+      const rShoulder = lmList[12];
+      const rElbow = lmList[14];
+      const rHip = lmList[24];
+      const faultsNow = [];
+
+      if (rShoulder && rHip) {
+        const torsoX = (rShoulder.x + rHip.x) * 0.5;
+        if (!state.baselineReady) {
+          state.baselineSamples += 1;
+          state.baseShoulderY = state.baseShoulderY === null ? rShoulder.y : (state.baseShoulderY + rShoulder.y) * 0.5;
+          state.baseTorsoX = state.baseTorsoX === null ? torsoX : (state.baseTorsoX + torsoX) * 0.5;
+          if (rElbow) {
+            state.baseElbowX = state.baseElbowX === null ? rElbow.x : (state.baseElbowX + rElbow.x) * 0.5;
+            state.baseElbowY = state.baseElbowY === null ? rElbow.y : (state.baseElbowY + rElbow.y) * 0.5;
+          }
+          if (state.baselineSamples >= 15) state.baselineReady = true;
+        } else {
+          if (Math.abs(torsoX - state.baseTorsoX) > 0.06) state.swayStreak += 1;
+          else state.swayStreak = Math.max(0, state.swayStreak - 1);
+          if (state.swayStreak >= 5) faultsNow.push('โยกลำตัว (TORSO SWAY)');
+
+          if ((state.baseShoulderY - rShoulder.y) > 0.045) state.shrugStreak += 1;
+          else state.shrugStreak = Math.max(0, state.shrugStreak - 1);
+          if (state.shrugStreak >= 5) faultsNow.push('ยักไหล่ (SHRUG)');
+
+          if (rElbow && state.baseElbowX !== null && state.baseElbowY !== null) {
+            const drifted =
+              ex.key === 'db_wrist_curl'
+                ? Math.abs(rElbow.y - state.baseElbowY) > 0.055
+                : Math.abs(rElbow.x - state.baseElbowX) > 0.065;
+            if (drifted) state.elbowStreak += 1;
+            else state.elbowStreak = Math.max(0, state.elbowStreak - 1);
+            if (state.elbowStreak >= 5) faultsNow.push('ศอกขยับผิดแนว (ELBOW DRIFT)');
+          }
+        }
+      }
+
+      state.activeFaults = faultsNow;
+      if (state.isResting || nowMs < state.restGraceUntilMs || ex.mode !== 'Auto-Track') return;
+      if (!state.baselineReady) return;
+
+      if (state.setStartMs === null) {
+        state.setStartMs = nowMs;
+      }
+
+      const lowT = ex.lowVal ?? 75;
+      const highT = ex.highVal ?? 150;
+      const minRom = ex.metricType === 'dist' ? MIN_DIST_ROM : MIN_ANGLE_ROM_DEG;
+      let doneRep = false;
+
+      if (ex.direction === 'flex_to_extend') {
+        if (state.stage === 'START' || state.stage === 'EXTENDED') {
+          if (smoothVal <= lowT) {
+            state.stage = 'FLEXED';
+            state.extremumVal = smoothVal;
+          }
+        } else if (state.stage === 'FLEXED') {
+          if (state.extremumVal === null || smoothVal < state.extremumVal) {
+            state.extremumVal = smoothVal;
+          }
+          const rom = smoothVal - (state.extremumVal ?? smoothVal);
+          if (smoothVal >= highT && rom >= minRom && (nowMs - state.lastRepAtMs) >= MIN_REP_INTERVAL_MS) {
+            state.stage = 'EXTENDED';
+            state.extremumVal = null;
+            doneRep = true;
+          }
+        }
+      } else {
+        if (state.stage === 'START' || state.stage === 'FLEXED') {
+          if (smoothVal >= highT) {
+            state.stage = 'EXTENDED';
+            state.extremumVal = smoothVal;
+          }
+        } else if (state.stage === 'EXTENDED') {
+          if (state.extremumVal === null || smoothVal > state.extremumVal) {
+            state.extremumVal = smoothVal;
+          }
+          const rom = (state.extremumVal ?? smoothVal) - smoothVal;
+          if (smoothVal <= lowT && rom >= minRom && (nowMs - state.lastRepAtMs) >= MIN_REP_INTERVAL_MS) {
+            state.stage = 'FLEXED';
+            state.extremumVal = null;
+            doneRep = true;
+          }
+        }
+      }
+
+      if (doneRep) {
+        unlockAlarmAudio(false);
+        if (state.setStartMs === null) state.setStartMs = nowMs;
+        state.lastRepAtMs = nowMs;
+        state.reps += 1;
+        state.setDurationSec = Math.max(0.1, Number(((nowMs - state.setStartMs) / 1000).toFixed(1)));
+        motionCooldownUntil = nowMs + 1100;
+
+        if (state.activeFaults.length > 0) {
+          state.faultReps += 1;
+          state.activeFaults.forEach((f) => {
+            if (!state.faultTypes.includes(f)) state.faultTypes.push(f);
+          });
+        }
+
+        renderCounters();
+        showToast(
+          `นับรอบที่ ${state.reps} (${ex.metricType === 'dist' ? smoothVal.toFixed(2) : smoothVal.toFixed(1) + '°'})`,
+          'emerald'
+        );
+        checkAutoRestAtTarget();
+      }
+    }
+
+    function detectPoseFromVideo(videoEl, nowMs) {
+      if (!state.poseEnabled || !poseLandmarker || !videoEl || videoEl.readyState < 2 || poseBusy) {
+        return false;
+      }
+      if (videoEl.currentTime === lastVideoTime) {
+        return Boolean(state.latestLandmarks);
+      }
+
+      lastVideoTime = videoEl.currentTime;
+      poseBusy = true;
+      try {
+        const result = poseLandmarker.detectForVideo(videoEl, nowMs);
+        if (result && Array.isArray(result.landmarks) && result.landmarks.length > 0) {
+          processLandmarks(result.landmarks[0], nowMs);
+          return true;
+        }
+      } catch (err) {
+        console.error('Pose frame error:', err);
+      } finally {
+        poseBusy = false;
+      }
+      return false;
+    }
+
+    function runMotionFallback(videoEl, nowMs) {
+      const ex = EXERCISES[state.idx];
+      if (!state.motionFallback || !state.baselineReady || ex.mode !== 'Auto-Track' || state.isResting || nowMs < state.restGraceUntilMs || videoEl.readyState < 2) return;
+      if (nowMs < motionCooldownUntil) return;
+
+      motionCtx.drawImage(videoEl, 0, 0, motionCanvas.width, motionCanvas.height);
+      const frame = motionCtx.getImageData(0, 0, motionCanvas.width, motionCanvas.height).data;
+      const gray = new Uint8Array(motionCanvas.width * motionCanvas.height);
+      let diffSum = 0;
+
+      for (let i = 0, p = 0; i < frame.length; i += 4, p += 1) {
+        const g = (frame[i] * 77 + frame[i + 1] * 150 + frame[i + 2] * 29) >> 8;
+        gray[p] = g;
+        if (prevMotionGray) {
+          const d = Math.abs(g - prevMotionGray[p]);
+          if (d > 36) diffSum += d;
+        }
+      }
+      prevMotionGray = gray;
+
+      const energy = diffSum / (gray.length * 255);
+      if (energy > 0.16 && (nowMs - state.lastRepAtMs) >= 1600) {
+        unlockAlarmAudio(false);
+        if (state.setStartMs === null) state.setStartMs = nowMs;
+        state.lastRepAtMs = nowMs;
+        state.reps += 1;
+        state.setDurationSec = Math.max(0.1, Number(((nowMs - state.setStartMs) / 1000).toFixed(1)));
+        motionCooldownUntil = nowMs + 1400;
+        renderCounters();
+        showToast(`นับรอบที่ ${state.reps} (โหมดสำรอง Motion)`, 'amber');
+        checkAutoRestAtTarget();
+      }
+    }
+
+    function drawSkeletonOverlay(ctx, lmList, drawW, drawH, dx, dy, mirrored) {
+      if (!Array.isArray(lmList)) return;
+      const mapPt = (pt) => ({
+        x: dx + (mirrored ? (1 - pt.x) * drawW : pt.x * drawW),
+        y: dy + pt.y * drawH
+      });
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(95, 255, 135, 0.85)';
+      ctx.lineWidth = 2.5;
+
+      for (const [a, b] of POSE_EDGES) {
+        const p1 = lmList[a];
+        const p2 = lmList[b];
+        if (!p1 || !p2) continue;
+        if ((p1.visibility ?? 1) < 0.45 || (p2.visibility ?? 1) < 0.45) continue;
+        const c1 = mapPt(p1);
+        const c2 = mapPt(p2);
+        ctx.beginPath();
+        ctx.moveTo(c1.x, c1.y);
+        ctx.lineTo(c2.x, c2.y);
+        ctx.stroke();
+      }
+
+      const ex = EXERCISES[state.idx];
+      const activeSet = new Set(ex.joints || []);
+
+      for (const jIdx of POSE_JOINTS) {
+        const pt = lmList[jIdx];
+        if (!pt || (pt.visibility ?? 1) < 0.45) continue;
+        const c = mapPt(pt);
+        const isActive = activeSet.has(jIdx);
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, isActive ? 6.5 : 4, 0, Math.PI * 2);
+        ctx.fillStyle = isActive ? '#ffd200' : '#ff5a5a';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = '#0c0f14';
+        ctx.stroke();
+      }
+
+      const midIdx = ex.joints?.[1] ?? 14;
+      const midPt = lmList[midIdx];
+      if (midPt && (midPt.visibility ?? 1) >= 0.45) {
+        const c = mapPt(midPt);
+        const txt = ex.metricType === 'dist' ? `${state.metricVal.toFixed(2)}` : `${state.metricVal.toFixed(1)} deg`;
+        ctx.font = 'bold 14px Inter, "Noto Sans Thai", sans-serif';
+        const w = ctx.measureText(txt).width + 14;
+        const bx = Math.min(ctx.canvas.width - w - 8, Math.max(8, c.x + 10));
+        const by = Math.min(ctx.canvas.height - 28, Math.max(8, c.y - 24));
+        ctx.fillStyle = 'rgba(20, 25, 34, 0.88)';
+        ctx.fillRect(bx, by, w, 22);
+        ctx.strokeStyle = '#ffd200';
+        ctx.lineWidth = 1.2;
+        ctx.strokeRect(bx, by, w, 22);
+        ctx.fillStyle = '#ffd200';
+        ctx.fillText(txt, bx + 7, by + 16);
+      }
+
+      ctx.restore();
+    }
+
+    async function startCameraStream() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          showToast('เบราว์เซอร์นี้ไม่รองรับกล้อง', 'rose');
+          return;
+        }
+        stopCameraStream();
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: state.facingMode, width: { ideal: 1280 }, height: { ideal: 720 } },
+          audio: false
+        });
+        const videoEl = document.getElementById('videoEl');
+        videoEl.srcObject = stream;
+        await videoEl.play();
+
+        state.stream = stream;
+        state.cameraActive = true;
+        prevMotionGray = null;
+
+        const overlay = document.getElementById('cameraOverlay');
+        if (overlay) overlay.classList.add('hidden');
+
+        renderBadges();
+        showToast(`เปิดกล้องสำเร็จ (${state.facingMode})`, 'emerald');
+        if (state.poseEnabled) {
+          ensurePoseLandmarker();
+        }
+      } catch (err) {
+        console.error('Camera start failed:', err);
+        state.cameraActive = false;
+        renderBadges();
+        const overlay = document.getElementById('cameraOverlay');
+        const desc = document.getElementById('overlayDesc');
+        if (overlay) overlay.classList.remove('hidden');
+        if (desc) desc.textContent = 'ไม่สามารถเข้าถึงกล้องได้ กรุณาตรวจสอบสิทธิ์กล้องในเบราว์เซอร์หรือใช้ปุ่ม [+1 รอบ] นับรอบแทน';
+        showToast('เปิดกล้องไม่สำเร็จ', 'rose');
+      }
+    }
+
+    function stopCameraStream() {
+      if (state.stream) {
+        state.stream.getTracks().forEach((t) => t.stop());
+        state.stream = null;
+      }
+      state.cameraActive = false;
+      state.latestLandmarks = null;
+      const overlay = document.getElementById('cameraOverlay');
+      const desc = document.getElementById('overlayDesc');
+      if (overlay) overlay.classList.remove('hidden');
+      if (desc) desc.textContent = 'กดปุ่ม "เปิดกล้อง" เพื่อแสดงภาพสด เส้นโครงกระดูก 2D และมุมข้อต่อแบบเรียลไทม์ หรือใช้ปุ่ม [+1 รอบ] นับรอบได้ทันทีแม้ยังไม่เปิดกล้อง';
+      renderBadges();
+    }
+
+    function toggleCamera() {
+      unlockAlarmAudio(false);
+      if (state.cameraActive) stopCameraStream();
+      else startCameraStream();
+    }
+
+    function switchCamera() {
+      state.facingMode = state.facingMode === 'user' ? 'environment' : 'user';
+      if (state.cameraActive) startCameraStream();
+      else showToast(`สลับโหมดกล้องเป็น: ${state.facingMode}`, 'emerald');
+    }
+
+    function togglePose() {
+      state.poseEnabled = !state.poseEnabled;
+      if (!state.poseEnabled) state.latestLandmarks = null;
+      else if (state.cameraActive && !poseLandmarker) ensurePoseLandmarker();
+      renderBadges();
+      showToast(`จับข้อต่อ Pose: ${state.poseEnabled ? 'เปิด' : 'ปิด'}`, 'emerald');
+    }
+
+    function toggleMotionFallback() {
+      state.motionFallback = !state.motionFallback;
+      renderBadges();
+      showToast(`สำรอง Motion: ${state.motionFallback ? 'เปิด' : 'ปิด'}`, 'emerald');
+    }
+
+    function populateExercises() {
+      const sel = document.getElementById('exerciseSelect');
+      if (!sel) return;
+      sel.innerHTML = '';
+      EXERCISES.forEach((ex, i) => {
+        const opt = document.createElement('option');
+        opt.value = String(i);
+        opt.textContent = `${ex.nameTh} • ${ex.mode}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function selectExercise(val) {
+      const nextIdx = Number(val);
+      if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= EXERCISES.length) return;
+      state.idx = nextIdx;
+      state.reps = 0;
+      state.faultReps = 0;
+      state.faultTypes = [];
+      state.activeFaults = [];
+      state.stage = 'START';
+      state.setStartMs = null;
+      state.setDurationSec = 0.0;
+      metricBuffer = [];
+      recalibrateBaseline();
+      renderAll();
+    }
+
+    function prevExercise() {
+      selectExercise((state.idx - 1 + EXERCISES.length) % EXERCISES.length);
+    }
+
+    function nextExercise() {
+      selectExercise((state.idx + 1) % EXERCISES.length);
+    }
+
+    function addManualRep() {
+      unlockAlarmAudio(false);
+      const now = performance.now();
+      if (state.setStartMs === null) state.setStartMs = now;
+      state.reps += 1;
+      state.setDurationSec = Math.max(0.1, Number(((now - state.setStartMs) / 1000).toFixed(1)));
+      if (state.activeFaults.length > 0) {
+        state.faultReps += 1;
+        state.activeFaults.forEach((f) => {
+          if (!state.faultTypes.includes(f)) state.faultTypes.push(f);
+        });
+      }
+      renderCounters();
+      checkAutoRestAtTarget();
+    }
+
+    function undoManualRep() {
+      if (state.reps <= 0) return;
+      state.reps -= 1;
+      if (state.reps === 0) {
+        state.setStartMs = null;
+        state.setDurationSec = 0.0;
+      }
+      renderCounters();
+    }
+
+    function recordFault(label) {
+      unlockAlarmAudio(false);
+      state.faultReps += 1;
+      if (!state.faultTypes.includes(label)) state.faultTypes.push(label);
+      showToast(`บันทึกข้อผิดพลาด: ${label}`, 'rose');
+      renderCounters();
+    }
+
+    function formatTimestamp(d) {
+      const p = (n) => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+    }
+
+    function endSetAndStartRest() {
+      unlockAlarmAudio(false);
+      const ex = EXERCISES[state.idx];
+      const setNum = state.setByEx[state.idx];
+      const status =
+        state.reps >= TARGET_MIN_REPS && state.reps <= TARGET_MAX_REPS
+          ? 'IN_TARGET'
+          : state.reps < TARGET_MIN_REPS
+          ? 'BELOW_TARGET'
+          : 'ABOVE_TARGET';
+
+      const entry = {
+        timestamp: formatTimestamp(new Date()),
+        exercise_key: ex.key,
+        exercise_name: ex.nameTh,
+        muscle_group: ex.group,
+        mode: ex.mode,
+        set_number: setNum,
+        target_sets: TARGET_SETS,
+        reps: state.reps,
+        target_range: `${TARGET_MIN_REPS}-${TARGET_MAX_REPS}`,
+        target_status: status,
+        set_duration_sec: state.setDurationSec,
+        fault_reps: state.faultReps,
+        fault_types: state.faultTypes.length > 0 ? state.faultTypes.join(' | ') : 'NONE'
+      };
+
+      state.logs.unshift(entry);
+      saveLogs();
+
+      if (state.setByEx[state.idx] < TARGET_SETS) {
+        state.setByEx[state.idx] += 1;
+      }
+
+      state.reps = 0;
+      state.faultReps = 0;
+      state.faultTypes = [];
+      state.stage = 'START';
+      state.extremumVal = null;
+      state.setStartMs = null;
+      state.setDurationSec = 0.0;
+      state.isResting = true;
+      state.restRemainingSec = REST_SEC;
+      state.restEndMs = Date.now() + REST_SEC * 1000;
+      state.restGraceUntilMs = performance.now() + REST_GRACE_MS;
+      state.latestLandmarks = null;
+      metricBuffer = [];
+      prevMotionGray = null;
+      motionCooldownUntil = performance.now() + REST_GRACE_MS;
+
+      renderAll();
+      showToast(`บันทึกเซต ${setNum}/${TARGET_SETS} แล้ว • เริ่มพัก 02:00 นาที (กันกระแทก 8 วิ)`, 'amber');
+    }
+
+    function skipRest() {
+      state.isResting = false;
+      state.restRemainingSec = REST_SEC;
+      state.restEndMs = null;
+      state.restGraceUntilMs = 0;
+      state.stage = 'START';
+      metricBuffer = [];
+      prevMotionGray = null;
+      renderAll();
+      showToast('ข้ามเวลาพักแล้ว พร้อมเริ่มเซตถัดไป', 'emerald');
+    }
+
+    function checkAutoRestAtTarget() {
+      if (!state.autoRestAt12 || state.isResting) return;
+      if (state.reps >= TARGET_MAX_REPS) {
+        endSetAndStartRest();
+      }
+    }
+
+    function toggleAutoRest12() {
+      state.autoRestAt12 = !state.autoRestAt12;
+      renderBadges();
+      showToast(
+        state.autoRestAt12
+          ? 'เปิดโหมดครบ 12 ครั้งจบเซตและพัก 2 นาทีอัตโนมัติ'
+          : 'ปิดโหมดพักอัตโนมัติ (ต้องกด [s] จบเซตเอง)',
+        'emerald'
+      );
+    }
+
+    function loadLogs() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        const arr = raw ? JSON.parse(raw) : [];
+        return Array.isArray(arr) ? arr : [];
+      } catch (_) {
+        return [];
+      }
+    }
+
+    function saveLogs() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state.logs));
+      } catch (_) {}
+    }
+
+    function clearAllLogs() {
+      state.logs = [];
+      saveLogs();
+      renderLogs();
+      showToast('ล้างประวัติการฝึกทั้งหมดแล้ว', 'emerald');
+    }
+
+    function escapeCsv(v) {
+      const s = String(v ?? '');
+      return /[",\r\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    }
+
+    function exportCSV() {
+      if (state.logs.length === 0) {
+        showToast('ยังไม่มีข้อมูลเซตสำหรับส่งออก CSV', 'amber');
+        return;
+      }
+      const headers = [
+        'timestamp', 'exercise_key', 'exercise_name', 'muscle_group', 'mode',
+        'set_number', 'target_sets', 'reps', 'target_range', 'target_status',
+        'set_duration_sec', 'fault_reps', 'fault_types'
+      ];
+      const rows = [...state.logs].reverse().map((r) => headers.map((h) => escapeCsv(r[h])).join(','));
+      const blob = new Blob(['\uFEFF' + [headers.join(','), ...rows].join('\r\n')], {
+        type: 'text/csv;charset=utf-8;'
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `workout_log_${formatTimestamp(new Date()).replace(/[: ]/g, '-')}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      setTimeout(() => URL.revokeObjectURL(url), 1200);
+      showToast('ส่งออกไฟล์ CSV เรียบร้อยแล้ว', 'emerald');
+    }
+
+    function renderBadges() {
+      const camBadge = document.getElementById('camStatusBadge');
+      const poseBadge = document.getElementById('poseStatusBadge');
+      const camBtn = document.getElementById('cameraBtn');
+      const poseBtn = document.getElementById('poseBtn');
+      const motionBtn = document.getElementById('motionBtn');
+      const autoRestBtn = document.getElementById('autoRest12Btn');
+
+      if (autoRestBtn) {
+        autoRestBtn.textContent = `ครบ 12 ครั้งพักออโต้: ${state.autoRestAt12 ? 'เปิด' : 'ปิด'}`;
+        autoRestBtn.className = state.autoRestAt12
+          ? 'btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-mintAccent/15 border border-mintAccent/50 text-mintAccent hover:bg-mintAccent/25 transition'
+          : 'btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-studioCard border border-studioDivider text-[#9aa8bf] hover:border-slate-500 transition';
+      }
+      if (camBtn) camBtn.textContent = state.cameraActive ? 'ปิดกล้อง' : 'เปิดกล้อง';
+      if (poseBadge) poseBadge.textContent = `Pose: ${state.poseStatus}`;
+      if (poseBtn) poseBtn.textContent = `จับข้อต่อ Pose: ${state.poseEnabled ? 'เปิด' : 'ปิด'}`;
+      if (motionBtn) motionBtn.textContent = `สำรอง Motion: ${state.motionFallback ? 'เปิด' : 'ปิด'}`;
+    }
+
+    function renderExerciseInfo() {
+      const ex = EXERCISES[state.idx];
+      const sel = document.getElementById('exerciseSelect');
+      const idxLbl = document.getElementById('exIndexLabel');
+      const modeBadge = document.getElementById('exModeBadge');
+      const groupBadge = document.getElementById('exGroupBadge');
+      const guideText = document.getElementById('exGuideText');
+      const camTipText = document.getElementById('exCamTipText');
+
+      if (sel) sel.value = String(state.idx);
+      if (idxLbl) idxLbl.textContent = `${state.idx + 1}/${EXERCISES.length}`;
+      if (modeBadge) {
+        modeBadge.textContent = ex.mode;
+        modeBadge.className =
+          ex.mode === 'Auto-Track'
+            ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mintAccent/15 text-mintAccent border border-mintAccent/40'
+            : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-goldAccent/15 text-goldAccent border border-goldAccent/40';
+      }
+      if (groupBadge) groupBadge.textContent = ex.group;
+      if (guideText) guideText.textContent = ex.guide;
+      if (camTipText) camTipText.textContent = ex.camTip;
+    }
+
+    function renderCounters() {
+      const setDisp = document.getElementById('setDisplay');
+      const repDisp = document.getElementById('repDisplay');
+      const targetHint = document.getElementById('repTargetHint');
+      const faultDisp = document.getElementById('faultRepsDisplay');
+      const faultSummary = document.getElementById('faultTypesSummary');
+
+      if (setDisp) setDisp.textContent = `${state.setByEx[state.idx]} / ${TARGET_SETS} เซต`;
+      if (repDisp) repDisp.textContent = `${state.reps} ครั้ง`;
+      if (targetHint) {
+        if (state.reps < TARGET_MIN_REPS) targetHint.textContent = `ขาดอีก ${TARGET_MIN_REPS - state.reps} ครั้งถึงเป้า 8`;
+        else if (state.reps <= TARGET_MAX_REPS) targetHint.textContent = 'อยู่ในช่วงเป้าหมาย 8–12 ครั้งแล้ว';
+        else targetHint.textContent = 'เกินช่วง 12 ครั้งแล้ว พร้อมจบเซต';
+      }
+      if (faultDisp) faultDisp.textContent = `รอบผิดฟอร์ม: ${state.faultReps}`;
+      if (faultSummary) faultSummary.textContent = state.faultTypes.length > 0 ? state.faultTypes.join(' | ') : 'NONE';
+    }
+
+    function renderTelemetry() {
+      const ex = EXERCISES[state.idx];
+      const metricEl = document.getElementById('liveMetricValue');
+      const jointEl = document.getElementById('liveJointInfo');
+      const baseEl = document.getElementById('baselineStatusText');
+      const faultEl = document.getElementById('liveFaultStatus');
+
+      if (metricEl) {
+        metricEl.textContent = ex.metricType === 'dist' ? `${state.metricVal.toFixed(2)} dist` : `${state.metricVal.toFixed(1)} deg`;
+      }
+      if (jointEl) {
+        jointEl.textContent = `จุดข้อต่อ: [${(ex.joints || []).join(', ')}] • STAGE: ${state.stage}`;
+      }
+      if (baseEl) {
+        baseEl.textContent = state.baselineReady
+          ? 'ฐานท่าพร้อมใช้งาน'
+          : `กำลังคาลิเบรต (${state.baselineSamples}/15 เฟรม)`;
+      }
+      if (faultEl) {
+        if (state.activeFaults.length > 0) {
+          faultEl.textContent = state.activeFaults.join(', ');
+          faultEl.className = 'text-sm font-bold text-alertRed mt-1 block';
+        } else {
+          faultEl.textContent = 'ฟอร์มปกติ (ไม่พบจุดผิดปกติ)';
+          faultEl.className = 'text-sm font-bold text-mintAccent mt-1 block';
+        }
+      }
+    }
+
+    function renderTimers() {
+      const setTimerEl = document.getElementById('setTimerDisplay');
+      const restTimerEl = document.getElementById('restTimerDisplay');
+      const restStatusEl = document.getElementById('restStatusLabel');
+
+      if (setTimerEl) setTimerEl.textContent = `${state.setDurationSec.toFixed(1)}s`;
+      if (restTimerEl) {
+        const secCeil = Math.max(0, Math.ceil(state.restRemainingSec));
+        const mm = String(Math.floor(secCeil / 60)).padStart(2, '0');
+        const ss = String(secCeil % 60).padStart(2, '0');
+        restTimerEl.textContent = `${mm}:${ss}`;
+      }
+      if (restStatusEl) {
+        restStatusEl.textContent = state.isResting ? 'กำลังพัก 2 นาที (มีเสียงเตือน)' : 'พร้อมฝึก';
+      }
+    }
+
+    function renderLogs() {
+      const countEl = document.getElementById('logCountLabel');
+      const listEl = document.getElementById('logListContainer');
+      if (countEl) countEl.textContent = String(state.logs.length);
+      if (!listEl) return;
+
+      if (state.logs.length === 0) {
+        listEl.innerHTML = '<p class="text-[#9aa8bf] text-center py-4">ยังไม่มีประวัติเซต กด "[s] จบเซต &amp; พัก 2 นาที" เพื่อบันทึก</p>';
+        return;
+      }
+
+      listEl.innerHTML = state.logs
+        .map(
+          (r) => `
+          <div class="rounded-lg bg-[#111620] border border-studioDivider p-2.5 flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="font-bold text-white truncate">${r.exercise_name}</p>
+              <p class="text-[11px] text-[#9aa8bf] tabular-nums">${r.timestamp} • เซต ${r.set_number}/${r.target_sets} • ${r.set_duration_sec}s</p>
+            </div>
+            <div class="text-right shrink-0 tabular-nums">
+              <span class="font-extrabold text-mintAccent">${r.reps} ครั้ง</span>
+              <span class="block text-[11px] ${r.fault_reps > 0 ? 'text-alertRed' : 'text-[#9aa8bf]'}">ผิดฟอร์ม ${r.fault_reps}</span>
+            </div>
+          </div>`
+        )
+        .join('');
+    }
+
+    function renderAll() {
+      renderBadges();
+      renderExerciseInfo();
+      renderCounters();
+      renderTelemetry();
+      renderTimers();
+      renderLogs();
+    }
+
+    function drawLoop(nowPerfMs) {
+      try {
+        const canvas = document.getElementById('poseCanvas');
+        const videoEl = document.getElementById('videoEl');
+        if (canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const w = Math.max(320, Math.floor(rect.width));
+          const h = Math.max(240, Math.floor(rect.height));
+          if (canvas.width !== w || canvas.height !== h) {
+            canvas.width = w;
+            canvas.height = h;
+          }
+
+          const ctx = canvas.getContext('2d');
+          ctx.fillStyle = '#090c11';
+          ctx.fillRect(0, 0, w, h);
+
+          if (state.cameraActive && videoEl && videoEl.readyState >= 2) {
+            const mirrored = state.facingMode === 'user';
+            const vw = videoEl.videoWidth || 1280;
+            const vh = videoEl.videoHeight || 720;
+            const scale = Math.max(w / vw, h / vh);
+            const drawW = vw * scale;
+            const drawH = vh * scale;
+            const dx = (w - drawW) * 0.5;
+            const dy = (h - drawH) * 0.5;
+
+            ctx.save();
+            if (mirrored) {
+              ctx.translate(w, 0);
+              ctx.scale(-1, 1);
+            }
+            ctx.drawImage(videoEl, dx, dy, drawW, drawH);
+            ctx.restore();
+
+            const hasPose = detectPoseFromVideo(videoEl, nowPerfMs);
+            if (hasPose && state.latestLandmarks) {
+              drawSkeletonOverlay(ctx, state.latestLandmarks, drawW, drawH, dx, dy, mirrored);
+            } else {
+              runMotionFallback(videoEl, nowPerfMs);
+            }
+          }
+        }
+
+        // Update timers
+        const nowEpoch = Date.now();
+        if (state.setStartMs !== null && state.reps > 0) {
+          state.setDurationSec = Math.max(0, (performance.now() - state.setStartMs) / 1000);
+        }
+        if (state.isResting && state.restEndMs !== null) {
+          const rem = Math.max(0, (state.restEndMs - nowEpoch) / 1000);
+          state.restRemainingSec = rem;
+          if (rem <= 0) {
+            state.isResting = false;
+            state.restRemainingSec = REST_SEC;
+            state.restEndMs = null;
+            triggerRestCompleteAlarm();
+            showToast('ครบเวลาพัก 02:00 นาทีแล้ว! พร้อมเริ่มเซตถัดไป', 'emerald');
+          }
+        }
+
+        renderTimers();
+        renderTelemetry();
+      } catch (err) {
+        console.error('Draw loop error:', err);
+      }
+
+      requestAnimationFrame(drawLoop);
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(document.activeElement?.tagName)) return;
+      const k = e.key.toLowerCase();
+      if (k === 's') endSetAndStartRest();
+      else if (k === 'r') skipRest();
+      else if (k === '+' || k === '=') addManualRep();
+      else if (k === 'c') recalibrateBaseline();
+    });
+
+    window.addEventListener('DOMContentLoaded', () => {
+      state.logs = loadLogs();
+      populateExercises();
+      renderAll();
+      requestAnimationFrame(drawLoop);
+    });
+  </script>
+</body>
+</html>
