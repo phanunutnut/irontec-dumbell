@@ -207,15 +207,18 @@
     <section class="lg:col-span-5 bg-studioPanel border border-studioDivider rounded-2xl p-4 space-y-4 shadow-xl">
 
       <!-- Exercise Selection -->
-      <div class="space-y-2">
+      <div class="space-y-2.5">
         <div class="flex items-center justify-between gap-2">
           <label for="exerciseSelect" class="text-xs font-bold uppercase tracking-wider text-[#9aa8bf]">
-            เลือกท่าออกกำลังกาย (<span id="exIndexLabel" class="text-mintAccent tabular-nums">1/24</span>)
+            เลือกหมวด &amp; ท่าฝึก (<span id="exIndexLabel" class="text-mintAccent tabular-nums">1/4 ในหมวด</span>)
           </label>
           <span id="exModeBadge" class="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mintAccent/15 text-mintAccent border border-mintAccent/40">
             Auto-Track
           </span>
         </div>
+
+        <!-- 6 Muscle Category Filter Pills (4 Exercises per Category) -->
+        <div id="categoryFilterBar" class="flex flex-wrap gap-1.5"></div>
 
         <div class="flex items-center gap-1.5">
           <button
@@ -344,7 +347,7 @@
       <!-- Thai Guide & Camera Tip -->
       <div class="bg-studioCard border border-studioDivider rounded-xl p-3.5 space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <span id="exGroupBadge" class="text-xs font-bold text-mintAccent">Forearms &amp; Biceps</span>
+          <span id="exGroupBadge" class="text-xs font-bold text-mintAccent">หมวด 1: อก (Chest)</span>
           <span class="text-[11px] text-[#9aa8bf]">ไม่รวมท่าออกกำลังกายช่วงขา</span>
         </div>
         <p class="text-xs text-slate-200 leading-relaxed">
@@ -414,135 +417,35 @@
 
   <script>
     /**
-     * Constants & 24 Upper-Body Exercises Configuration (No Leg Exercises)
+     * Constants & 24 Upper-Body Exercises Grouped into 6 Muscle Categories (4 Exercises Each)
      */
     const TARGET_MIN_REPS = 8;
     const TARGET_MAX_REPS = 12;
     const TARGET_SETS = 3;
     const REST_SEC = 120;
+    const REST_GRACE_MS = 8000;
+    const MIN_ANGLE_ROM_DEG = 52;
+    const MIN_DIST_ROM = 0.14;
+    const MIN_REP_INTERVAL_MS = 750;
     const STORAGE_KEY = 'irontec_24_upper_pose_logs_v1';
 
+    const MUSCLE_CATEGORIES = [
+      { id: 'ALL', label: 'ทั้งหมด (24 ท่า)' },
+      { id: 'Chest', label: '1. อก (4 ท่า)' },
+      { id: 'Back', label: '2. หลัง (4 ท่า)' },
+      { id: 'Shoulders', label: '3. ไหล่ (4 ท่า)' },
+      { id: 'Biceps', label: '4. หน้าแขน (4 ท่า)' },
+      { id: 'Triceps', label: '5. หลังแขน (4 ท่า)' },
+      { id: 'Forearms & Accessory', label: '6. โฟร์อาร์ม/เสริม (4 ท่า)' }
+    ];
+
     const EXERCISES = [
-      // 1. Forearms & Biceps (5)
-      {
-        key: 'db_bicep_curl',
-        nameTh: '1. Dumbbell Bicep Curl (หน้าแขน)',
-        group: 'Forearms & Biceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 55,
-        highVal: 150,
-        direction: 'flex_to_extend',
-        guide: 'ยืนหรือนั่งหลังตรง หนีบข้อศอกข้างลำตัว งอข้อศอกยกดัมเบลขึ้นสุดแล้วผ่อนลงช้าๆ จนแขนเกือบตึง',
-        camTip: 'มุมกล้องเฉียงด้านข้าง 30–45 องศา ให้เห็นแนวไหล่ ข้อศอก และข้อมือชัดเจน'
-      },
-      {
-        key: 'db_hammer_curl',
-        nameTh: '2. Dumbbell Hammer Curl (หน้าแขน/แขนท่อนบน)',
-        group: 'Forearms & Biceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 58,
-        highVal: 148,
-        direction: 'flex_to_extend',
-        guide: 'หันฝ่ามือเข้าหากันตลอดเวลา ตรึงข้อศอกข้างลำตัว แล้วยกดัมเบลขึ้นตรงๆ เน้นหน้าแขนส่วนนอกและแขนท่อนบน',
-        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวข้อศอกและระยะการงอ-เหยียดแขนชัด'
-      },
-      {
-        key: 'cable_low_pulley_curl',
-        nameTh: '3. Cable Low-Pulley Curl (หน้าแขน H120)',
-        group: 'Forearms & Biceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 55,
-        highVal: 150,
-        direction: 'flex_to_extend',
-        guide: 'จับสายเคเบิลล่างของ IRONTEC H120 ตรึงข้อศอกข้างลำตัว ดึงงอศอกขึ้นต้านแรงเคเบิลแล้วผ่อนลงช้าๆ',
-        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา หลบเสาเครื่องไม่ให้บังแนวแขน'
-      },
-      {
-        key: 'db_wrist_curl',
-        nameTh: '4. Dumbbell Wrist Curl (โฟร์อาร์ม)',
-        group: 'Forearms & Biceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [14, 16, 20],
-        lowVal: 135,
-        highVal: 170,
-        direction: 'extend_to_flex',
-        guide: 'วางท่อนแขนบนหน้าขาให้ข้อมือเลยขอบ พับข้อมือลงแล้วกระดกขึ้นโดยไม่ยกข้อศอกลอย',
-        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นแนวข้อศอก ข้อมือ และฝ่ามือชัดเจน'
-      },
-      {
-        key: 'db_reverse_wrist_curl',
-        nameTh: '5. Dumbbell Reverse Wrist Curl (โฟร์อาร์มหลังข้อมือ)',
-        group: 'Forearms & Biceps',
-        mode: 'Guided/Manual',
-        metricType: 'deg',
-        joints: [14, 16, 20],
-        guide: 'คว่ำหน้าแขนวางบนหน้าขาให้ข้อมือเลยขอบ กระดกหลังมือขึ้นช้าๆ แล้วผ่อนลงโดยไม่ยกศอกลอย',
-        camTip: 'มุมกล้องด้านข้างระดับหน้าขา ใช้ปุ่ม [+1 รอบ] นับรอบเพื่อความแม่นยำ'
-      },
-
-      // 2. Triceps (4)
-      {
-        key: 'cable_tricep_pushdown',
-        nameTh: '6. Cable Tricep Pushdown (หลังแขน H120)',
-        group: 'Triceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 90,
-        highVal: 160,
-        direction: 'extend_to_flex',
-        guide: 'จับสายเคเบิลบนของ H120 หนีบข้อศอกข้างตัว กดมือเหยียดข้อศอกลงจนตึงแล้วคืนกลับระดับอก',
-        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นมุมพับและการเหยียดข้อศอกชัดเจน'
-      },
-      {
-        key: 'overhead_db_tricep_ext',
-        nameTh: '7. Overhead Dumbbell Tricep Extension (หลังแขน)',
-        group: 'Triceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 75,
-        highVal: 155,
-        direction: 'extend_to_flex',
-        guide: 'ชูดัมเบลเหนือศีรษะ ลดลงด้านหลังศีรษะให้งอข้อศอกแล้วดันเหยียดกลับขึ้นด้านบน',
-        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวต้นแขนและข้อศอกเหนือศีรษะ'
-      },
-      {
-        key: 'db_tricep_kickback',
-        nameTh: '8. Dumbbell Tricep Kickback (หลังแขน)',
-        group: 'Triceps',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 85,
-        highVal: 158,
-        direction: 'extend_to_flex',
-        guide: 'โน้มลำตัวไปด้านหน้าโดยหลังตรง ยกข้อศอกตรึงขนานลำตัว เหยียดท่อนแขนไปด้านหลังให้สุดแล้วงอกลับ',
-        camTip: 'มุมกล้องด้านข้าง 90 องศา เห็นลำตัวโน้มและแนวเหยียดแขนไปด้านหลัง'
-      },
-      {
-        key: 'cable_overhead_tricep_ext',
-        nameTh: '9. Cable Overhead Tricep Extension (หลังแขน H120)',
-        group: 'Triceps',
-        mode: 'Guided/Manual',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        guide: 'ปรับรอก H120 ให้ดึงต้านจากด้านบน/ด้านหลัง ยืนมั่นคงแล้วดันเหยียดข้อศอกให้สุดพร้อมคุมลำตัวไม่ให้แอ่น',
-        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อสายเคเบิลอยู่ด้านหลัง'
-      },
-
-      // 3. Chest (5)
+      // หมวดที่ 1: อก (Chest — 4 ท่า)
       {
         key: 'h120_chest_press',
-        nameTh: '10. H120 Chest Press (อก)',
+        nameTh: '1.1 H120 Chest Press (อก)',
         group: 'Chest',
+        groupLabelTh: 'หมวด 1: อก (Chest)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -554,8 +457,9 @@
       },
       {
         key: 'db_flat_incline_press',
-        nameTh: '11. Dumbbell Flat / Incline Press (อก)',
+        nameTh: '1.2 Dumbbell Flat / Incline Press (อก)',
         group: 'Chest',
+        groupLabelTh: 'หมวด 1: อก (Chest)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -567,8 +471,9 @@
       },
       {
         key: 'h120_chest_fly',
-        nameTh: '12. H120 Chest Fly / Pec Deck (อก)',
+        nameTh: '1.3 H120 Chest Fly / Pec Deck (อก)',
         group: 'Chest',
+        groupLabelTh: 'หมวด 1: อก (Chest)',
         mode: 'Auto-Track',
         metricType: 'dist',
         joints: [15, 12, 16],
@@ -579,19 +484,10 @@
         camTip: 'มุมกล้องด้านหน้าเฉียงเล็กน้อย เห็นระยะข้อมือซ้าย-ขวาบีบเข้าหากัน'
       },
       {
-        key: 'db_chest_fly',
-        nameTh: '13. Dumbbell Chest Fly (อก)',
-        group: 'Chest',
-        mode: 'Guided/Manual',
-        metricType: 'dist',
-        joints: [15, 12, 16],
-        guide: 'นอนบนเบาะหรือพื้น ถือดัมเบลเหนืออก กางแขนโค้งเล็กน้อยลงด้านข้างจนรู้สึกตึงที่อก แล้วบีบกลับขึ้นเหนืออก',
-        camTip: 'มุมกล้องด้านหน้าหรือเฉียงด้านบน ใช้ปุ่ม [+1 รอบ] นับรอบขณะนอนยก'
-      },
-      {
         key: 'cable_chest_press_crossover',
-        nameTh: '14. Cable Chest Press / Crossover (อก H120)',
+        nameTh: '1.4 Cable Chest Press / Crossover (อก H120)',
         group: 'Chest',
+        groupLabelTh: 'หมวด 1: อก (Chest)',
         mode: 'Guided/Manual',
         metricType: 'dist',
         joints: [15, 12, 16],
@@ -599,11 +495,12 @@
         camTip: 'มุมกล้องเฉียงด้านหน้า 30–45 องศา ใช้ปุ่ม [+1 รอบ] นับรอบด้วยตนเอง'
       },
 
-      // 4. Back (5)
+      // หมวดที่ 2: หลัง (Back — 4 ท่า)
       {
         key: 'h120_lat_pulldown',
-        nameTh: '15. H120 Lat Pulldown (หลัง)',
+        nameTh: '2.1 H120 Lat Pulldown (หลัง)',
         group: 'Back',
+        groupLabelTh: 'หมวด 2: หลัง (Back)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -614,22 +511,10 @@
         camTip: 'มุมกล้องเฉียงด้านหน้า/ข้าง 30–45 องศา เห็นแนวไหล่-ศอกขณะดึงลง'
       },
       {
-        key: 'db_one_arm_row',
-        nameTh: '16. One-Arm Dumbbell Row (หลัง)',
-        group: 'Back',
-        mode: 'Auto-Track',
-        metricType: 'deg',
-        joints: [12, 14, 16],
-        lowVal: 80,
-        highVal: 150,
-        direction: 'extend_to_flex',
-        guide: 'ยันมือและเข่าข้างหนึ่งบนเบาะ หลังตรง ดึงดัมเบลขึ้นข้างลำตัวไปทางเอวแล้วลดลง',
-        camTip: 'มุมกล้องด้านข้าง 60–90 องศา เห็นแนวหลังและจังหวะดึงศอกขึ้น'
-      },
-      {
         key: 'h120_low_cable_row',
-        nameTh: '17. H120 Low-Cable Row (หลัง)',
+        nameTh: '2.2 H120 Low-Cable Row (หลัง)',
         group: 'Back',
+        groupLabelTh: 'หมวด 2: หลัง (Back)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -640,19 +525,24 @@
         camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นลำตัวนิ่งและแนวศอกดึงไปด้านหลัง'
       },
       {
-        key: 'db_bent_over_row',
-        nameTh: '18. Bent-Over Dumbbell Row (หลัง)',
+        key: 'db_one_arm_row',
+        nameTh: '2.3 One-Arm Dumbbell Row (หลัง)',
         group: 'Back',
-        mode: 'Guided/Manual',
+        groupLabelTh: 'หมวด 2: หลัง (Back)',
+        mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
-        guide: 'โน้มลำตัวไปด้านหน้าหลังตรง ถือดัมเบล 2 ข้าง ดึงศอกขึ้นข้างลำตัวบีบสะบักแล้วผ่อนลงช้าๆ',
-        camTip: 'มุมกล้องด้านข้าง 60–90 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อดัมเบล 2 ข้างอยู่ข้างลำตัว'
+        lowVal: 80,
+        highVal: 150,
+        direction: 'extend_to_flex',
+        guide: 'ยันมือและเข่าข้างหนึ่งบนเบาะ หลังตรง ดึงดัมเบลขึ้นข้างลำตัวไปทางเอวแล้วลดลง',
+        camTip: 'มุมกล้องด้านข้าง 60–90 องศา เห็นแนวหลังและจังหวะดึงศอกขึ้น'
       },
       {
         key: 'h120_straight_arm_pulldown',
-        nameTh: '19. H120 Straight-Arm Pulldown (หลัง H120)',
+        nameTh: '2.4 H120 Straight-Arm Pulldown (หลัง H120)',
         group: 'Back',
+        groupLabelTh: 'หมวด 2: หลัง (Back)',
         mode: 'Guided/Manual',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -660,11 +550,12 @@
         camTip: 'มุมกล้องด้านข้าง 45–90 องศา ใช้ปุ่ม [+1 รอบ] นับรอบด้วยตนเอง'
       },
 
-      // 5. Shoulders & Upper Torso (5)
+      // หมวดที่ 3: ไหล่ (Shoulders — 4 ท่า)
       {
         key: 'db_shoulder_press',
-        nameTh: '20. Dumbbell Shoulder Press (ไหล่)',
-        group: 'Shoulders & Upper Torso',
+        nameTh: '3.1 Dumbbell Shoulder Press (ไหล่)',
+        group: 'Shoulders',
+        groupLabelTh: 'หมวด 3: ไหล่ (Shoulders)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [12, 14, 16],
@@ -676,8 +567,9 @@
       },
       {
         key: 'db_lateral_raise',
-        nameTh: '21. Dumbbell Lateral Raise (ไหล่ข้าง)',
-        group: 'Shoulders & Upper Torso',
+        nameTh: '3.2 Dumbbell Lateral Raise (ไหล่ข้าง)',
+        group: 'Shoulders',
+        groupLabelTh: 'หมวด 3: ไหล่ (Shoulders)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [24, 12, 14],
@@ -689,8 +581,9 @@
       },
       {
         key: 'db_rear_delt_fly',
-        nameTh: '22. Dumbbell Rear Delt Fly (ไหล่หลัง)',
-        group: 'Shoulders & Upper Torso',
+        nameTh: '3.3 Dumbbell Rear Delt Fly (ไหล่หลัง)',
+        group: 'Shoulders',
+        groupLabelTh: 'หมวด 3: ไหล่ (Shoulders)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [24, 12, 14],
@@ -702,8 +595,9 @@
       },
       {
         key: 'db_front_raise',
-        nameTh: '23. Dumbbell Front Raise (ไหล่หน้า)',
-        group: 'Shoulders & Upper Torso',
+        nameTh: '3.4 Dumbbell Front Raise (ไหล่หน้า)',
+        group: 'Shoulders',
+        groupLabelTh: 'หมวด 3: ไหล่ (Shoulders)',
         mode: 'Auto-Track',
         metricType: 'deg',
         joints: [24, 12, 14],
@@ -713,10 +607,159 @@
         guide: 'ยืนหรือนั่งหลังตรง ถือดัมเบลหน้าต้นขา ยกแขนขึ้นตรงด้านหน้าถึงระดับไหล่แล้วลดลงช้าๆ',
         camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นมุมยกแขนด้านหน้าเทียบลำตัวชัดเจน'
       },
+
+      // หมวดที่ 4: หน้าแขน (Biceps — 4 ท่า)
+      {
+        key: 'db_bicep_curl',
+        nameTh: '4.1 Dumbbell Bicep Curl (หน้าแขน)',
+        group: 'Biceps',
+        groupLabelTh: 'หมวด 4: หน้าแขน (Biceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 55,
+        highVal: 150,
+        direction: 'flex_to_extend',
+        guide: 'ยืนหรือนั่งหลังตรง หนีบข้อศอกข้างลำตัว งอข้อศอกยกดัมเบลขึ้นสุดแล้วผ่อนลงช้าๆ จนแขนเกือบตึง',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 30–45 องศา ให้เห็นแนวไหล่ ข้อศอก และข้อมือชัดเจน'
+      },
+      {
+        key: 'db_hammer_curl',
+        nameTh: '4.2 Dumbbell Hammer Curl (หน้าแขน/แขนท่อนบน)',
+        group: 'Biceps',
+        groupLabelTh: 'หมวด 4: หน้าแขน (Biceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 58,
+        highVal: 148,
+        direction: 'flex_to_extend',
+        guide: 'หันฝ่ามือเข้าหากันตลอดเวลา ตรึงข้อศอกข้างลำตัว แล้วยกดัมเบลขึ้นตรงๆ เน้นหน้าแขนส่วนนอกและแขนท่อนบน',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวข้อศอกและระยะการงอ-เหยียดแขนชัด'
+      },
+      {
+        key: 'cable_low_pulley_curl',
+        nameTh: '4.3 Cable Low-Pulley Curl (หน้าแขน H120)',
+        group: 'Biceps',
+        groupLabelTh: 'หมวด 4: หน้าแขน (Biceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 55,
+        highVal: 150,
+        direction: 'flex_to_extend',
+        guide: 'จับสายเคเบิลล่างของ IRONTEC H120 ตรึงข้อศอกข้างลำตัว ดึงงอศอกขึ้นต้านแรงเคเบิลแล้วผ่อนลงช้าๆ',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา หลบเสาเครื่องไม่ให้บังแนวแขน'
+      },
+      {
+        key: 'db_bent_over_row',
+        nameTh: '4.4 Bent-Over Dumbbell Row (ดึงบีบแขน/หลังบน)',
+        group: 'Biceps',
+        groupLabelTh: 'หมวด 4: หน้าแขน (Biceps)',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        guide: 'โน้มลำตัวไปด้านหน้าหลังตรง ถือดัมเบล 2 ข้าง ดึงศอกขึ้นข้างลำตัวบีบสะบักและแขนแล้วผ่อนลงช้าๆ',
+        camTip: 'มุมกล้องด้านข้าง 60–90 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อดัมเบล 2 ข้างอยู่ข้างลำตัว'
+      },
+
+      // หมวดที่ 5: หลังแขน (Triceps — 4 ท่า)
+      {
+        key: 'cable_tricep_pushdown',
+        nameTh: '5.1 Cable Tricep Pushdown (หลังแขน H120)',
+        group: 'Triceps',
+        groupLabelTh: 'หมวด 5: หลังแขน (Triceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 90,
+        highVal: 160,
+        direction: 'extend_to_flex',
+        guide: 'จับสายเคเบิลบนของ H120 หนีบข้อศอกข้างตัว กดมือเหยียดข้อศอกลงจนตึงแล้วคืนกลับระดับอก',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นมุมพับและการเหยียดข้อศอกชัดเจน'
+      },
+      {
+        key: 'overhead_db_tricep_ext',
+        nameTh: '5.2 Overhead Dumbbell Tricep Extension (หลังแขน)',
+        group: 'Triceps',
+        groupLabelTh: 'หมวด 5: หลังแขน (Triceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 75,
+        highVal: 155,
+        direction: 'extend_to_flex',
+        guide: 'ชูดัมเบลเหนือศีรษะ ลดลงด้านหลังศีรษะให้งอข้อศอกแล้วดันเหยียดกลับขึ้นด้านบน',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา เห็นแนวต้นแขนและข้อศอกเหนือศีรษะ'
+      },
+      {
+        key: 'db_tricep_kickback',
+        nameTh: '5.3 Dumbbell Tricep Kickback (หลังแขน)',
+        group: 'Triceps',
+        groupLabelTh: 'หมวด 5: หลังแขน (Triceps)',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        lowVal: 85,
+        highVal: 158,
+        direction: 'extend_to_flex',
+        guide: 'โน้มลำตัวไปด้านหน้าโดยหลังตรง ยกข้อศอกตรึงขนานลำตัว เหยียดท่อนแขนไปด้านหลังให้สุดแล้วงอกลับ',
+        camTip: 'มุมกล้องด้านข้าง 90 องศา เห็นลำตัวโน้มและแนวเหยียดแขนไปด้านหลัง'
+      },
+      {
+        key: 'cable_overhead_tricep_ext',
+        nameTh: '5.4 Cable Overhead Tricep Extension (หลังแขน H120)',
+        group: 'Triceps',
+        groupLabelTh: 'หมวด 5: หลังแขน (Triceps)',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [12, 14, 16],
+        guide: 'ปรับรอก H120 ให้ดึงต้านจากด้านบน/ด้านหลัง ยืนมั่นคงแล้วดันเหยียดข้อศอกให้สุดพร้อมคุมลำตัวไม่ให้แอ่น',
+        camTip: 'มุมกล้องเฉียงด้านข้าง 45 องศา ใช้ปุ่ม [+1 รอบ] นับรอบเมื่อสายเคเบิลอยู่ด้านหลัง'
+      },
+
+      // หมวดที่ 6: โฟร์อาร์ม & เก็บรายละเอียดแขน/ไหล่ (Forearms & Accessory — 4 ท่า)
+      {
+        key: 'db_wrist_curl',
+        nameTh: '6.1 Dumbbell Wrist Curl (โฟร์อาร์ม)',
+        group: 'Forearms & Accessory',
+        groupLabelTh: 'หมวด 6: โฟร์อาร์ม & เก็บรายละเอียด',
+        mode: 'Auto-Track',
+        metricType: 'deg',
+        joints: [14, 16, 20],
+        lowVal: 135,
+        highVal: 170,
+        direction: 'extend_to_flex',
+        guide: 'วางท่อนแขนบนหน้าขาให้ข้อมือเลยขอบ พับข้อมือลงแล้วกระดกขึ้นโดยไม่ยกข้อศอกลอย',
+        camTip: 'มุมกล้องด้านข้าง 45–90 องศา เห็นแนวข้อศอก ข้อมือ และฝ่ามือชัดเจน'
+      },
+      {
+        key: 'db_reverse_wrist_curl',
+        nameTh: '6.2 Dumbbell Reverse Wrist Curl (โฟร์อาร์มหลังข้อมือ)',
+        group: 'Forearms & Accessory',
+        groupLabelTh: 'หมวด 6: โฟร์อาร์ม & เก็บรายละเอียด',
+        mode: 'Guided/Manual',
+        metricType: 'deg',
+        joints: [14, 16, 20],
+        guide: 'คว่ำหน้าแขนวางบนหน้าขาให้ข้อมือเลยขอบ กระดกหลังมือขึ้นช้าๆ แล้วผ่อนลงโดยไม่ยกศอกลอย',
+        camTip: 'มุมกล้องด้านข้างระดับหน้าขา ใช้ปุ่ม [+1 รอบ] นับรอบเพื่อความแม่นยำ'
+      },
+      {
+        key: 'db_chest_fly',
+        nameTh: '6.3 Dumbbell Chest Fly (เก็บรายละเอียดอก)',
+        group: 'Forearms & Accessory',
+        groupLabelTh: 'หมวด 6: โฟร์อาร์ม & เก็บรายละเอียด',
+        mode: 'Guided/Manual',
+        metricType: 'dist',
+        joints: [15, 12, 16],
+        guide: 'นอนบนเบาะหรือพื้น ถือดัมเบลเหนืออก กางแขนโค้งเล็กน้อยลงด้านข้างจนรู้สึกตึงที่อก แล้วบีบกลับขึ้นเหนืออก',
+        camTip: 'มุมกล้องด้านหน้าหรือเฉียงด้านบน ใช้ปุ่ม [+1 รอบ] นับรอบขณะนอนยก'
+      },
       {
         key: 'cable_lateral_raise',
-        nameTh: '24. Cable Lateral Raise (ไหล่ข้าง H120)',
-        group: 'Shoulders & Upper Torso',
+        nameTh: '6.4 Cable Lateral Raise (เก็บรายละเอียดไหล่ข้าง H120)',
+        group: 'Forearms & Accessory',
+        groupLabelTh: 'หมวด 6: โฟร์อาร์ม & เก็บรายละเอียด',
         mode: 'Guided/Manual',
         metricType: 'deg',
         joints: [24, 12, 14],
@@ -733,28 +776,18 @@
 
     const state = {
       idx: 0,
+      selectedCategory: 'ALL',
       setByEx: Array(EXERCISES.length).fill(1),
       reps: 0,
-      autoRestAt12: true,
       faultReps: 0,
       faultTypes: [],
       activeFaults: [],
       metricVal: 150.0,
       stage: 'START',
+      extremumVal: null,
+      lastRepAtMs: 0,
       setStartMs: null,
       setDurationSec: 0.0,
-      isResting: false,
-      restRemainingSec: REST_SEC,
-      restEndMs: null,
-      restGraceUntilMs: 0,
-      cameraActive: false,
-      facingMode: 'user',
-      stream: null,
-      poseEnabled: true,
-      poseReady: false,
-      poseStatus: 'พร้อมโหลดเมื่อเปิดกล้อง',
-      latestLandmarks: null,
-      motionFallback: false,
       baselineReady: false,
       baselineSamples: 0,
       baseShoulderY: null,
@@ -764,8 +797,19 @@
       swayStreak: 0,
       shrugStreak: 0,
       elbowStreak: 0,
-      extremumVal: null,
-      lastRepAtMs: 0,
+      isResting: false,
+      restRemainingSec: REST_SEC,
+      restEndMs: null,
+      restGraceUntilMs: 0,
+      autoRestAt12: true,
+      cameraActive: false,
+      facingMode: 'user',
+      stream: null,
+      poseEnabled: true,
+      poseReady: false,
+      poseStatus: 'พร้อมโหลดเมื่อเปิดกล้อง',
+      latestLandmarks: null,
+      motionFallback: false,
       audioCtx: null,
       audioUnlocked: false,
       logs: []
@@ -776,41 +820,118 @@
     let lastVideoTime = -1;
     let poseBusy = false;
     let metricBuffer = [];
-    let motionCooldownUntil = 0;
-    const REST_GRACE_MS = 8000;
-    const MIN_REP_INTERVAL_MS = 950;
-    const MIN_ANGLE_ROM_DEG = 52;
-    const MIN_DIST_ROM = 0.18;
     let prevMotionGray = null;
+    let motionCooldownUntil = 0;
+    let toastTimer = null;
+
     const motionCanvas = document.createElement('canvas');
     motionCanvas.width = 160;
     motionCanvas.height = 120;
     const motionCtx = motionCanvas.getContext('2d', { willReadFrequently: true });
-    let toastTimer = null;
 
     function showToast(msg, tone = 'emerald') {
-      try {
-        const box = document.getElementById('toastBox');
-        const inner = document.getElementById('toastInner');
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      const text = document.getElementById('toastText');
+      if (!box || !inner || !text) return;
 
-        const styles = {
-          emerald: 'bg-emerald-950/90 border-emerald-500/50 text-emerald-200',
-          amber: 'bg-amber-950/90 border-amber-500/50 text-amber-200',
-          rose: 'bg-rose-950/90 border-rose-500/50 text-rose-200'
-        };
+      const styles = {
+        emerald: 'bg-emerald-950/90 border-mintAccent/50 text-emerald-200',
+        amber: 'bg-amber-950/90 border-goldAccent/50 text-amber-200',
+        rose: 'bg-rose-950/90 border-alertRed/50 text-rose-200'
+      };
+      inner.className = `rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3 ${styles[tone] || styles.emerald}`;
+      text.textContent = msg;
+      box.classList.remove('hidden');
 
-        inner.className = `rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold border flex items-center justify-between gap-3 ${styles[tone] || styles.emerald}`;
-        text.textContent = msg;
-        box.classList.remove('hidden');
-
-        if (toastTimer) clearTimeout(toastTimer);
-        toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
-      } catch (_) {}
+      if (toastTimer) clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        box.classList.add('hidden');
+      }, 3000);
     }
 
     function hideToast() {
       const box = document.getElementById('toastBox');
       if (box) box.classList.add('hidden');
+    }
+
+    function getFilteredExerciseIndices() {
+      if (state.selectedCategory === 'ALL') {
+        return EXERCISES.map((_, i) => i);
+      }
+      return EXERCISES.reduce((acc, ex, i) => {
+        if (ex.group === state.selectedCategory) acc.push(i);
+        return acc;
+      }, []);
+    }
+
+    function renderCategoryBar() {
+      const bar = document.getElementById('categoryFilterBar');
+      if (!bar) return;
+      bar.innerHTML = MUSCLE_CATEGORIES.map((cat) => {
+        const active = state.selectedCategory === cat.id;
+        const cls = active
+          ? 'btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold bg-mintAccent text-[#0c1117]'
+          : 'btn-press px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-studioCard border border-studioDivider text-[#cbd5e1] hover:border-slate-500';
+        return `<button type="button" onclick="selectCategory('${cat.id}')" class="${cls}">${cat.label}</button>`;
+      }).join('');
+    }
+
+    function selectCategory(catId) {
+      state.selectedCategory = catId;
+      populateExercises();
+      const indices = getFilteredExerciseIndices();
+      if (indices.length > 0 && !indices.includes(state.idx)) {
+        selectExercise(indices[0]);
+      } else {
+        renderAll();
+      }
+    }
+
+    function populateExercises() {
+      const sel = document.getElementById('exerciseSelect');
+      if (!sel) return;
+      const indices = getFilteredExerciseIndices();
+      sel.innerHTML = '';
+      indices.forEach((exIdx) => {
+        const ex = EXERCISES[exIdx];
+        const opt = document.createElement('option');
+        opt.value = String(exIdx);
+        opt.textContent = `${ex.nameTh} • ${ex.mode}`;
+        sel.appendChild(opt);
+      });
+    }
+
+    function selectExercise(val) {
+      const nextIdx = Number(val);
+      if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= EXERCISES.length) return;
+      state.idx = nextIdx;
+      state.reps = 0;
+      state.faultReps = 0;
+      state.faultTypes = [];
+      state.activeFaults = [];
+      state.stage = 'START';
+      state.setStartMs = null;
+      state.setDurationSec = 0.0;
+      metricBuffer = [];
+      recalibrateBaseline();
+      renderAll();
+    }
+
+    function prevExercise() {
+      const indices = getFilteredExerciseIndices();
+      if (indices.length === 0) return;
+      const pos = indices.indexOf(state.idx);
+      const prevPos = pos <= 0 ? indices.length - 1 : pos - 1;
+      selectExercise(indices[prevPos]);
+    }
+
+    function nextExercise() {
+      const indices = getFilteredExerciseIndices();
+      if (indices.length === 0) return;
+      const pos = indices.indexOf(state.idx);
+      const nextPos = pos < 0 || pos >= indices.length - 1 ? 0 : pos + 1;
+      selectExercise(indices[nextPos]);
     }
 
     function unlockAlarmAudio(playTest = false) {
@@ -1275,42 +1396,6 @@
       showToast(`สำรอง Motion: ${state.motionFallback ? 'เปิด' : 'ปิด'}`, 'emerald');
     }
 
-    function populateExercises() {
-      const sel = document.getElementById('exerciseSelect');
-      if (!sel) return;
-      sel.innerHTML = '';
-      EXERCISES.forEach((ex, i) => {
-        const opt = document.createElement('option');
-        opt.value = String(i);
-        opt.textContent = `${ex.nameTh} • ${ex.mode}`;
-        sel.appendChild(opt);
-      });
-    }
-
-    function selectExercise(val) {
-      const nextIdx = Number(val);
-      if (!Number.isInteger(nextIdx) || nextIdx < 0 || nextIdx >= EXERCISES.length) return;
-      state.idx = nextIdx;
-      state.reps = 0;
-      state.faultReps = 0;
-      state.faultTypes = [];
-      state.activeFaults = [];
-      state.stage = 'START';
-      state.setStartMs = null;
-      state.setDurationSec = 0.0;
-      metricBuffer = [];
-      recalibrateBaseline();
-      renderAll();
-    }
-
-    function prevExercise() {
-      selectExercise((state.idx - 1 + EXERCISES.length) % EXERCISES.length);
-    }
-
-    function nextExercise() {
-      selectExercise((state.idx + 1) % EXERCISES.length);
-    }
-
     function addManualRep() {
       unlockAlarmAudio(false);
       const now = performance.now();
@@ -1501,6 +1586,12 @@
           ? 'btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-mintAccent/15 border border-mintAccent/50 text-mintAccent hover:bg-mintAccent/25 transition'
           : 'btn-press px-3 py-1.5 rounded-lg text-xs font-bold bg-studioCard border border-studioDivider text-[#9aa8bf] hover:border-slate-500 transition';
       }
+      if (camBadge) {
+        camBadge.textContent = state.cameraActive ? `กล้อง: เปิด (${state.facingMode})` : 'กล้อง: ปิดอยู่';
+        camBadge.className = state.cameraActive
+          ? 'text-xs font-bold px-2.5 py-1 rounded-full bg-mintAccent/15 text-mintAccent border border-mintAccent/40'
+          : 'text-xs font-bold px-2.5 py-1 rounded-full bg-slate-800 text-slate-300 border border-slate-700';
+      }
       if (camBtn) camBtn.textContent = state.cameraActive ? 'ปิดกล้อง' : 'เปิดกล้อง';
       if (poseBadge) poseBadge.textContent = `Pose: ${state.poseStatus}`;
       if (poseBtn) poseBtn.textContent = `จับข้อต่อ Pose: ${state.poseEnabled ? 'เปิด' : 'ปิด'}`;
@@ -1509,6 +1600,8 @@
 
     function renderExerciseInfo() {
       const ex = EXERCISES[state.idx];
+      const indices = getFilteredExerciseIndices();
+      const posInList = Math.max(0, indices.indexOf(state.idx));
       const sel = document.getElementById('exerciseSelect');
       const idxLbl = document.getElementById('exIndexLabel');
       const modeBadge = document.getElementById('exModeBadge');
@@ -1516,8 +1609,14 @@
       const guideText = document.getElementById('exGuideText');
       const camTipText = document.getElementById('exCamTipText');
 
+      renderCategoryBar();
       if (sel) sel.value = String(state.idx);
-      if (idxLbl) idxLbl.textContent = `${state.idx + 1}/${EXERCISES.length}`;
+      if (idxLbl) {
+        idxLbl.textContent =
+          state.selectedCategory === 'ALL'
+            ? `${state.idx + 1}/${EXERCISES.length}`
+            : `ท่าที่ ${posInList + 1}/${indices.length} ในหมวด`;
+      }
       if (modeBadge) {
         modeBadge.textContent = ex.mode;
         modeBadge.className =
@@ -1525,7 +1624,7 @@
             ? 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-mintAccent/15 text-mintAccent border border-mintAccent/40'
             : 'text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-goldAccent/15 text-goldAccent border border-goldAccent/40';
       }
-      if (groupBadge) groupBadge.textContent = ex.group;
+      if (groupBadge) groupBadge.textContent = ex.groupLabelTh || ex.group;
       if (guideText) guideText.textContent = ex.guide;
       if (camTipText) camTipText.textContent = ex.camTip;
     }
